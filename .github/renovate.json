@@ -7,6 +7,9 @@
   "lockFileMaintenance": {
     "enabled": true
   },
+  "vulnerabilityAlerts": {
+    "semanticCommitType": "fix"
+  },
   "customManagers": [
     {
       "customType": "regex",
