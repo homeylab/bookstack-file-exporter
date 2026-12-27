@@ -52,20 +52,54 @@ def same_export_level(basename: str, level: str) -> bool:
             and not any(basename.startswith(f"{EXPORT_BASENAME}_{token}_")
                         for token in _LEVEL_TOKENS))
 
+def _prepared_url(url: str) -> str:
+    """The url requests will really connect to. Compare this, not the raw text:
+    requests rewrites some urls, and urlparse can read a different host from them."""
+    return requests.Request("GET", url).prepare().url
+
+
+class _BookStackSession(requests.Session):
+    """Session that only sends the BookStack headers to the BookStack host.
+
+    Image urls can point to other hosts (S3, a CDN), which must never receive the
+    API token or additional_headers. "Same host" is requests' own redirect rule:
+    scheme, hostname and port must match, except a default-port http -> https upgrade.
+    """
+    def __init__(self, base_url: str, bookstack_headers: dict[str, str]):
+        super().__init__()
+        self._base_url = _prepared_url(base_url)
+        self._bookstack_headers = bookstack_headers
+
+    def headers_for(self, url: str) -> dict[str, str]:
+        """headers to send with a request to url"""
+        if self.should_strip_auth(self._base_url, _prepared_url(url)):
+            return {}
+        return self._bookstack_headers
+
+    def rebuild_auth(self, prepared_request, response):
+        """Called for every redirect. requests only removes Authorization when the
+        host changes, so remove the rest of the BookStack headers too."""
+        if self.should_strip_auth(self._base_url, prepared_request.url):
+            for key in self._bookstack_headers:
+                prepared_request.headers.pop(key, None)
+        super().rebuild_auth(prepared_request, response)
+
+
 # pylint: disable=too-many-instance-attributes
 class HttpHelper:
     """
     HttpHelper provides an http request helper with config stored and retries built in
 
     Args:
-        :headers: <Dict[str, str]> = all headers to use for http requests
+        :headers: <Dict[str, str]> = headers to send to BookStack, including the API token
         :config: <HttpConfig> = Configuration with user inputs for http requests
+        :base_url: <str> = BookStack url with scheme; no other host receives `headers`
 
     Returns:
         :HttpHelper: instance with methods to help with http requests.
     """
     def __init__(self, headers: dict[str, str],
-                 config: HttpConfig, export_workers: int = 1):
+                 config: HttpConfig, base_url: str, export_workers: int = 1):
         self.backoff_factor = config.backoff_factor
         self.retry_codes = config.retry_codes
         self.retry_count = config.retry_count
@@ -94,12 +128,11 @@ class HttpHelper:
             # the process by design of urllib3's warnings API), matching
             # S3CompatibleArchiver's behavior for verify: false on object storage.
             urllib3.disable_warnings(InsecureRequestWarning)
-        self._headers = headers
-        self._session = self._build_session()
+        self._session = self._build_session(base_url, headers)
 
-    def _build_session(self) -> requests.Session:
+    def _build_session(self, base_url: str, headers: dict[str, str]) -> _BookStackSession:
         """build a requests Session with retry adapters mounted for http and https"""
-        session = requests.Session()
+        session = _BookStackSession(base_url, headers)
         # API token auth is stateless: block all cookies so the reused Session never
         # stores and echoes BookStack's `bookstack_session` cookie back on later requests.
         # Sending the server its own session cookie alongside the token makes BookStack
@@ -127,7 +160,7 @@ class HttpHelper:
         # session.verify: with no call-level value, REQUESTS_CA_BUNDLE/CURL_CA_BUNDLE
         # would override an explicit verify_ssl: false. self._verify is the resolved
         # value (ca_bundle path if set, else the verify_ssl bool).
-        response = self._session.get(url, headers=self._headers,
+        response = self._session.get(url, headers=self._session.headers_for(url),
                                      verify=self._verify, timeout=self.http_timeout)
         try:
             #raise_for_status() throws an exception on codes 400-599

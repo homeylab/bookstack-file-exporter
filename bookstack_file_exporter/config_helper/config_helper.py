@@ -131,18 +131,7 @@ class ConfigNode:
         return headers
 
     def _generate_urls(self) -> dict[str, str]:
-        urls = {}
-        # remove trailing slash
-        host = self.user_inputs.host.rstrip('/')
-        # check to see if http protocol is defined (scheme prefix, not substring:
-        # a host like 'myhttphost.local' must still get the https:// default)
-        if not host.startswith(("http://", "https://")):
-            # use https by default
-            url_prefix = "https://"
-        else:
-            url_prefix = ""
-        for key, value in _API_PATHS.items():
-            urls[key] = f"{url_prefix}{host}/{value}"
+        urls = {key: f"{self.base_url}/{value}" for key, value in _API_PATHS.items()}
         log.debug("api urls: %s", urls)
         return urls
 
@@ -155,6 +144,18 @@ class ConfigNode:
     def headers(self) -> dict[str, str]:
         """get generated headers"""
         return self._headers
+
+    @property
+    def base_url(self) -> str:
+        """BookStack host including scheme, without a trailing slash"""
+        # remove trailing slash
+        host = self.user_inputs.host.rstrip('/')
+        # check to see if http protocol is defined (scheme prefix, not substring:
+        # a host like 'myhttphost.local' must still get the https:// default)
+        if not host.startswith(("http://", "https://")):
+            # use https by default
+            return f"https://{host}"
+        return host
 
     @property
     def urls(self) -> dict[str, str]:
