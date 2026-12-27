@@ -276,6 +276,7 @@ def exporter(config: ConfigNode, stop: threading.Event | None = None) -> NotifyR
 
     ## Helper functions with user provided (or defaults) http config
     http_client = HttpHelper(config.headers, config.user_inputs.http_config,
+                             config.base_url,
                              export_workers=config.user_inputs.export_workers)
 
     ## Build node filter from user config (None when no filters are configured)

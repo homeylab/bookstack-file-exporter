@@ -76,7 +76,7 @@ http_config:
   retry_codes: [413, 429, 500, 502, 503, 504]
   # number of retries
   retry_count: 5
-  # any additional headers to add to http requests
+  # any additional headers to add to http requests (only sent to the `host` above)
   additional_headers:
     test: "test"
     test2: "test2"

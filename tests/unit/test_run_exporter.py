@@ -4,14 +4,17 @@ through the same exporter collaborators (split out of test_run.py)."""
 # pylint: disable=missing-class-docstring,missing-function-docstring,unused-argument,protected-access
 import logging
 import threading
+from argparse import Namespace
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
+import responses
 
 from bookstack_file_exporter import run
 from bookstack_file_exporter.archiver.archiver import AggregateUploadError
 from bookstack_file_exporter.archiver.util import ArchiveWriteError
+from bookstack_file_exporter.config_helper.config_helper import ConfigNode
 from bookstack_file_exporter.notify.models import ExportStatus, NotifyResult, UploadOutcome
 
 # ---------------------------------------------------------------------------
@@ -474,7 +477,8 @@ class TestExporterStopWiring:
             http_config=MagicMock(), filters=None, export_level="pages",
             notifications=None, export_workers=1)
         return SimpleNamespace(
-            user_inputs=ui, headers={}, urls={}, unassigned_book_dir=None)
+            user_inputs=ui, headers={}, base_url="https://wiki.test.example", urls={},
+            unassigned_book_dir=None)
 
     def test_exporter_injects_stop_into_node_exporter(self):
         cfg = self._cfg()
@@ -545,6 +549,36 @@ class TestExporterStopWiring:
             with pytest.raises(RuntimeError):
                 run.exporter(cfg, None)
         archive.discard_incomplete.assert_called_once()
+
+
+# ---------------------------------------------------------------------------
+# The http client is limited to the configured BookStack host
+# ---------------------------------------------------------------------------
+
+@responses.activate
+def test_exporter_client_only_sends_token_to_configured_host(tmp_path, monkeypatch):
+    """Real config and HttpHelper, so a wrong base url passed by exporter() fails here."""
+    monkeypatch.delenv("BOOKSTACK_TOKEN_ID", raising=False)
+    monkeypatch.delenv("BOOKSTACK_TOKEN_SECRET", raising=False)
+    config_file = tmp_path / "config.yml"
+    config_file.write_text(
+        "host: https://wiki.test.example\n"
+        "credentials: {token_id: x, token_secret: y}\n"
+        "formats: [markdown]\n", encoding="utf-8")
+    config = ConfigNode(Namespace(config_file=str(config_file), output_dir=""))
+    with patch.object(run, "NodeExporter") as mock_exp, patch.object(run, "Archiver"):
+        mock_exp.return_value.get_all_books.return_value = {}
+        mock_exp.return_value.get_all_pages.return_value = {}
+        run.exporter(config)
+    client = mock_exp.call_args.args[1]
+
+    responses.get("https://wiki.test.example/a.png")
+    responses.get("https://bucket.storage.example/a.png")
+    client.http_get_request("https://wiki.test.example/a.png")
+    client.http_get_request("https://bucket.storage.example/a.png")
+
+    assert responses.calls[0].request.headers["Authorization"] == "Token x:y"
+    assert "Authorization" not in responses.calls[1].request.headers
 
 
 # ---------------------------------------------------------------------------
