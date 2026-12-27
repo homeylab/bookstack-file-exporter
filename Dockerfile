@@ -1,5 +1,5 @@
 ARG BASE_IMAGE=python
-ARG BASE_IMAGE_TAG=3.14.5-slim-bookworm
+ARG BASE_IMAGE_TAG=3.14.11-slim-trixie
 
 FROM ${BASE_IMAGE}:${BASE_IMAGE_TAG}
 
@@ -25,7 +25,7 @@ ENV DOCKER_EXPORT_DIR=${DOCKER_EXPORT_DIR}
 
 WORKDIR ${DOCKER_WORK_DIR}
 
-COPY --from=ghcr.io/astral-sh/uv:0.11.16 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /bin/
 
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \

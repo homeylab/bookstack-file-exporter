@@ -31,6 +31,12 @@
       "matchUpdateTypes": ["minor", "patch"],
       "groupName": "minor & patch updates",
       "groupSlug": "minor-patch"
+    },
+    {
+      "description": "Offer Python patch releases on their own. By default Renovate only offers the newest minor, which hides security fixes for the minor in use",
+      "matchDepNames": ["python"],
+      "groupName": "python",
+      "separateMinorPatch": true
     }
   ],
   "timezone": "UTC"
