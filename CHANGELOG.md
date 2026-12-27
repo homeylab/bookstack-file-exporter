@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.2](https://github.com/homeylab/bookstack-file-exporter/compare/v3.0.1...v3.0.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* **deps:** update Python to 3.14.11 and packages with security fixes ([#195](https://github.com/homeylab/bookstack-file-exporter/issues/195)) ([5dfc75d](https://github.com/homeylab/bookstack-file-exporter/commit/5dfc75da1a723782e74c7d35190ea576e386ce21))
+
 ## [3.0.1](https://github.com/homeylab/bookstack-file-exporter/compare/v3.0.0...v3.0.1) (2026-12-27)
 
 
