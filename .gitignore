@@ -160,8 +160,10 @@ cython_debug/
 
 
 ## Local
-.local/
-.claude/
+/config.yml
+# Local agent settings stay out; shared skills can be committed
+.claude/*
+!.claude/skills
 
 ## test outputs
 bkps/

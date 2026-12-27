@@ -11,6 +11,7 @@ Table of Contents
 - [Documentation](#documentation)
 - [Potential Breaking Upgrades](#potential-breaking-upgrades)
 - [Future Items](#future-items)
+- [AI assistance](#ai-assistance)
 
 ## Background
 _If you encounter any issues, want to request an additional feature, or provide assistance, feel free to open a Github issue._
@@ -82,3 +83,7 @@ Below are versions that have major changes to the way configuration or exporter 
 5. ~~Export S3 and more options~~.
 6. ~~Filter shelves and books by name - for more targeted backups. Example: you only want to share a book about one topic with an external friend/user.~~
 7. Be able to pull media/photos from 3rd party providers like `drawio`
+
+## AI assistance
+
+This project is developed with help from AI coding tools. Human input and review are still required: a maintainer sets the direction, makes the design decisions, and reviews changes before they are merged.

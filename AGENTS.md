@@ -1,0 +1,22 @@
+# bookstack-file-exporter
+
+A Python CLI that exports [BookStack](https://github.com/BookStackApp/BookStack) content to local archives and S3-compatible storage. It ships as a PyPI package and a Docker image. In `bookstack_file_exporter/`, `exporter/` fetches and filters content, and `archiver/` writes archives, uploads them and prunes old ones.
+
+## Commands
+
+Tasks are in `Taskfile.yml` ([go-task](https://taskfile.dev)); run `task --list` for all of them.
+
+- **Full check:** `task lint` and `task test`. Run both before pushing. `task lint` can succeed with messages still showing (`fail-under` in `.pylintrc`), so read its output and leave none. Fix the code rather than disabling a check; if a disable is really needed, keep it narrow and say why.
+- **Single test:** `uv run pytest tests/unit/test_filter.py -k test_name`
+- **Python:** use `uv run python`. The system Python doesn't have the dependencies. Local checks run on one Python version, but the code must work on every version CI tests (3.11 and up).
+- **Live run:** `task run:local`. It needs `.env` and `config.yml`, described in `CONTRIBUTING.md`. **Check `config.yml` for `object_storage` first: a run uploads to that bucket and can delete old archives there.** To test uploads, use the throwaway MinIO from `task minio:up`.
+
+In a git worktree, run `task worktree:setup` to copy `.env` and `config.yml` from the main checkout. If there are none to copy, skip live runs and say so. Never print the values in `.env`.
+
+## Config options
+
+When you add or change an option, update `docs/configuration.md` and `examples/config.yml` too.
+
+## Commits and pull requests
+
+Use [Conventional Commits](https://www.conventionalcommits.org/). The commit type decides the release version. Don't edit `CHANGELOG.md` or version numbers by hand; release-please does that. Read `CONTRIBUTING.md` before opening a pull request.

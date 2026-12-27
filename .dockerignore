@@ -161,7 +161,8 @@ cython_debug/
 
 
 ## Local
-.local/
+config.yml
+.claude/
 .vscode/
 .github/
 
