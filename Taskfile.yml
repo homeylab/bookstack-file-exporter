@@ -1,22 +1,37 @@
 version: '3'
 
-# Loads .local/creds.env (BOOKSTACK_TOKEN_*, MINIO_*) when present.
-# Gitignored + optional: go-task silently skips it if missing, so build/lint/test
-# stay usable without creds. Only run:local and docker:test actually consume it.
-dotenv: ['.local/creds.env']
+# Local settings, copied from .env.example. Gitignored + optional: go-task skips a
+# missing file, so build/lint/test work without it.
+dotenv: ['.env']
 
 vars:
   BASE_IMAGE: '{{.BASE_IMAGE | default "python"}}'
   BASE_IMAGE_TAG: '{{.BASE_IMAGE_TAG | default "3.14.5-slim-bookworm"}}'
   IMAGE_NAME: '{{.IMAGE_NAME | default "homeylab/bookstack-file-exporter"}}'
   IMAGE_TAG: '{{.IMAGE_TAG | default "main"}}'
-  TEST_IMAGE_NAME: '{{.TEST_IMAGE_NAME | default "docker.homeylab.org/bookstack-file-exporter"}}'
+  TEST_IMAGE_NAME: '{{.TEST_IMAGE_NAME | default "bookstack-file-exporter"}}'
   TEST_IMAGE_TAG: '{{.TEST_IMAGE_TAG | default "test"}}'
   DOCKER_WORK_DIR: '{{.DOCKER_WORK_DIR | default "/export"}}'
   DOCKER_CONFIG_DIR: '{{.DOCKER_CONFIG_DIR | default "/export/config"}}'
   DOCKER_EXPORT_DIR: '{{.DOCKER_EXPORT_DIR | default "/export/dump"}}'
 
 tasks:
+  worktree:setup:
+    desc: Copy the main checkout's .env and config.yml into this git worktree
+    silent: true
+    cmd: |
+      main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+      for f in .env config.yml; do
+        if [ -e "$f" ]; then
+          echo "$f already exists, nothing to do"
+        elif [ -e "$main/$f" ]; then
+          cp -p "$main/$f" "$f"
+          echo "copied $f from $main"
+        else
+          echo "no $f in $main; see CONTRIBUTING.md to create it there for live runs"
+        fi
+      done
+
   # build/install project into local uv venv
   sync:
     desc: Install all dep groups via uv
@@ -55,12 +70,12 @@ tasks:
     cmd: uv run pytest -m integration
 
   run:local:
-    desc: Smoke-test the installed entrypoint against .local/config.yml (live BookStack)
+    desc: Smoke-test the installed entrypoint against config.yml (live BookStack)
     interactive: true
-    cmd: uv run bookstack-file-exporter -c {{.TASKFILE_DIR}}/.local/config.yml
+    cmd: uv run bookstack-file-exporter -c {{.TASKFILE_DIR}}/config.yml
 
   minio:up:
-    desc: Start a throwaway local minio + create the lt-bookstack bucket the retention scenarios target (LT_MINIO in .local/mkcfg.py)
+    desc: Start a throwaway local minio with an lt-bookstack bucket, for testing uploads and retention
     cmd: |
       docker run -d --rm --name lt-minio -p 9000:9000 \
         -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
@@ -136,11 +151,13 @@ tasks:
     desc: Run built image against local config + creds (rancher-desktop -i workaround retained)
     interactive: true
     cmd: |
+      # create it first, or Docker makes it owned by root and the export can't write to it
+      mkdir -p {{.TASKFILE_DIR}}/bkps
       docker run -i \
         -e LOG_LEVEL='debug' \
         -e BOOKSTACK_TOKEN_ID -e BOOKSTACK_TOKEN_SECRET \
         -e MINIO_ACCESS_KEY -e MINIO_SECRET_KEY \
         --user 1000:1000 \
-        -v {{.TASKFILE_DIR}}/.local/config.yml:{{.DOCKER_CONFIG_DIR}}/config.yml:ro \
+        -v {{.TASKFILE_DIR}}/config.yml:{{.DOCKER_CONFIG_DIR}}/config.yml:ro \
         -v {{.TASKFILE_DIR}}/bkps:{{.DOCKER_EXPORT_DIR}} \
         {{.TEST_IMAGE_NAME}}:{{.TEST_IMAGE_TAG}}
