@@ -1,5 +1,22 @@
 # Changelog
 
+## [3.0.1](https://github.com/homeylab/bookstack-file-exporter/compare/v3.0.0...v3.0.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **deps:** update dependency apprise to v1.11.0 [security] ([#170](https://github.com/homeylab/bookstack-file-exporter/issues/170)) ([7c23e56](https://github.com/homeylab/bookstack-file-exporter/commit/7c23e56f9eb5bf2719eb20c68d7d6a0611c68d8f))
+* **deps:** update dependency certifi to v2026.10.18 [security] ([#173](https://github.com/homeylab/bookstack-file-exporter/issues/173)) ([befa11f](https://github.com/homeylab/bookstack-file-exporter/commit/befa11ffcf7d8f34ba825e4204ab7b22f25ccc95))
+* **deps:** update dependency oauthlib to v4 [security] ([#177](https://github.com/homeylab/bookstack-file-exporter/issues/177)) ([a9c3e46](https://github.com/homeylab/bookstack-file-exporter/commit/a9c3e46d1a8ba5127ba0d94d960a7a8d0a8f11d6))
+* **deps:** update dependency soupsieve to v4 [security] ([#174](https://github.com/homeylab/bookstack-file-exporter/issues/174)) ([c30da93](https://github.com/homeylab/bookstack-file-exporter/commit/c30da93dd00e24bd5afe0e7f90ab84c18fa02c2f))
+* **deps:** update dependency urllib3 to v2.8.0 [security] ([#175](https://github.com/homeylab/bookstack-file-exporter/issues/175)) ([3e6f6de](https://github.com/homeylab/bookstack-file-exporter/commit/3e6f6ded42b942344d909288ff7c89d439c54ef9))
+* only send API token and additional_headers to the BookStack host ([#192](https://github.com/homeylab/bookstack-file-exporter/issues/192)) ([abddbf2](https://github.com/homeylab/bookstack-file-exporter/commit/abddbf2f1d8b47b2eda0dc805767e7d08339ef20))
+
+
+### Documentation
+
+* add AGENTS.md and move local settings to .env and config.yml ([#179](https://github.com/homeylab/bookstack-file-exporter/issues/179)) ([a1cea2a](https://github.com/homeylab/bookstack-file-exporter/commit/a1cea2a0cb3ec5e39f8bff393dc41f033f5ad1b2))
+
 ## [3.0.0](https://github.com/homeylab/bookstack-file-exporter/compare/v2.3.0...v3.0.0) (2026-07-06)
 
 
