@@ -25,7 +25,7 @@ ENV DOCKER_EXPORT_DIR=${DOCKER_EXPORT_DIR}
 
 WORKDIR ${DOCKER_WORK_DIR}
 
-COPY --from=ghcr.io/astral-sh/uv:0.11.16 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /bin/
 
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
