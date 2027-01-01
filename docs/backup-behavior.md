@@ -31,6 +31,18 @@ For file names, `slug` names (from Bookstack API) are used, as such certain char
 
 You may also notice some directories (books) and/or files (pages) in the archive have a random string at the end, example - `nKA`: `user-and-group-management-nKA`. This is expected and is because there were resources with the same name created in another shelve and bookstack adds a string at the end to ensure uniqueness.
 
+Images and attachments are named differently: each file starts with its BookStack ID, as `{id}-{name}`. Names can repeat on a page, and the ID keeps every file and stays the same between exports.
+
+| Name in BookStack | File in the archive |
+| ----------------- | ------------------- |
+| `report.pdf` | `60-report.pdf` |
+| `a/b: notes.txt` | `61-a-b- notes.txt` |
+| `Quarterly report` (uploaded as a PDF) | `62-Quarterly report.pdf` |
+
+- Slashes, control characters and the other characters that Windows doesn't allow (`:`, `*`, `?`, `"`, `<`, `>`, `|`, `\`) are replaced with `-`.
+- An attachment renamed without its original extension gets it back.
+- File names over 255 bytes are shortened before the extension, because most file systems can't extract them.
+
 ### Directory Layout
 All sub directories will be created as required during the export process.
 ```
@@ -69,18 +81,18 @@ unassigned (shelf)
 ---> test (book)
     ---> images (image_dir)
         ---> test_page (page directory)
-            ---> img-001.png
-            ---> img-002.png
+            ---> 1-img-001.png
+            ---> 2-img-002.png
         ---> rec-page
-            ---> img-010.png
-            ---> img-020.png
+            ---> 3-img-010.png
+            ---> 4-img-020.png
     --> attachments (attachment_dir)
         ---> test_page (page directory)
-            ---> something.config
-            ---> something_else.config
+            ---> 1-something.config
+            ---> 2-something_else.config
         ---> rec-page
-            ---> test_output.log
-            ---> actual_output.log
+            ---> 3-test_output.log
+            ---> 4-actual_output.log
     ---> test_page.md (page)
             ...
     ---> rec_page (page)
@@ -99,13 +111,13 @@ Another example is shown below:
 
 bookstack_export_2023-11-28_06-24-25/programming/react/basics.md
 bookstack_export_2023-11-28_06-24-25/programming/react/basics.pdf
-bookstack_export_2023-11-28_06-24-25/programming/react/images/basics/YKvimage.png
-bookstack_export_2023-11-28_06-24-25/programming/react/images/basics/dwwimage.png
-bookstack_export_2023-11-28_06-24-25/programming/react/images/basics/NzZimage.png
-bookstack_export_2023-11-28_06-24-25/programming/react/images/nextjs/next1.png
-bookstack_export_2023-11-28_06-24-25/programming/react/images/nextjs/tips.png
-bookstack_export_2023-11-28_06-24-25/programming/react/attachments/nextjs/sample.config
-bookstack_export_2023-11-28_06-24-25/programming/react/attachments/nextjs/sample_output.log
+bookstack_export_2023-11-28_06-24-25/programming/react/images/basics/21-YKvimage.png
+bookstack_export_2023-11-28_06-24-25/programming/react/images/basics/22-dwwimage.png
+bookstack_export_2023-11-28_06-24-25/programming/react/images/basics/23-NzZimage.png
+bookstack_export_2023-11-28_06-24-25/programming/react/images/nextjs/24-next1.png
+bookstack_export_2023-11-28_06-24-25/programming/react/images/nextjs/25-tips.png
+bookstack_export_2023-11-28_06-24-25/programming/react/attachments/nextjs/11-sample.config
+bookstack_export_2023-11-28_06-24-25/programming/react/attachments/nextjs/12-sample_output.log
 bookstack_export_2023-11-28_06-24-25/programming/react/nextjs.md
 bookstack_export_2023-11-28_06-24-25/programming/react/nextjs.pdf
 ```
@@ -118,13 +130,13 @@ Unsaved **draft** pages are ignored: a page created but never saved has no conte
 A **saved** page with a real slug but an empty body is *not* a draft and is *not* ignored: it is exported normally (title only). Empty containers behave symmetrically — a book or chapter with no pages produces no files, since only pages (leaves) yield output.
 
 ## Images
-Images will be dumped in a separate directory, `images` within the page parent (book/chapter) directory it belongs to. The relative path will be `{parent}/images/{page}/{image_name}`. As shown earlier:
+Images will be dumped in a separate directory, `images` within the page parent (book/chapter) directory it belongs to. The relative path will be `{parent}/images/{page}/{id}-{image_name}`, see [File Naming](#file-naming). As shown earlier:
 
 ```
-bookstack_export_2023-11-28_06-24-25/programming/react/images/basics/dwwimage.png
-bookstack_export_2023-11-28_06-24-25/programming/react/images/basics/NzZimage.png
-bookstack_export_2023-11-28_06-24-25/programming/react/images/nextjs/next1.png
-bookstack_export_2023-11-28_06-24-25/programming/react/images/nextjs/tips.png
+bookstack_export_2023-11-28_06-24-25/programming/react/images/basics/22-dwwimage.png
+bookstack_export_2023-11-28_06-24-25/programming/react/images/basics/23-NzZimage.png
+bookstack_export_2023-11-28_06-24-25/programming/react/images/nextjs/24-next1.png
+bookstack_export_2023-11-28_06-24-25/programming/react/images/nextjs/25-tips.png
 ```
 
 **Note you may see old images in your exports. This is because, by default, Bookstack retains images/drawings that are uploaded even if no longer referenced on an active page. Admins can run `Cleanup Images` in the Maintenance Settings or via [CLI](https://www.bookstackapp.com/docs/admin/commands/#cleanup-unused-images) to remove them.**
@@ -139,11 +151,11 @@ If BookStack uses **secure image storage** (`STORAGE_IMAGE_TYPE=local_secure` or
 No configuration is required — an instance with a mix of public and secure images works with no toggling, at the cost of one extra request per secure image (public images are unaffected). On BookStack older than v25.11 a secure image cannot be retrieved by any route and is skipped, marking the run partial; public image storage works on all versions.
 
 ## Attachments
-Attachments will be dumped in a separate directory, `attachments` within the page parent (book/chapter) directory it belongs to. The relative path will be `{parent}/attachments/{page}/{attachment_name}`. As shown earlier:
+Attachments will be dumped in a separate directory, `attachments` within the page parent (book/chapter) directory it belongs to. The relative path will be `{parent}/attachments/{page}/{id}-{attachment_name}`, see [File Naming](#file-naming). As shown earlier:
 
 ```
-bookstack_export_2023-11-28_06-24-25/programming/react/attachments/nextjs/sample.config
-bookstack_export_2023-11-28_06-24-25/programming/react/attachments/nextjs/sample_package.json
+bookstack_export_2023-11-28_06-24-25/programming/react/attachments/nextjs/11-sample.config
+bookstack_export_2023-11-28_06-24-25/programming/react/attachments/nextjs/13-sample_package.json
 ...
 ...
 ```
@@ -162,6 +174,7 @@ The configuration item, `assets.modify_links`, can be set to `true` to rewrite i
 
 - **Eligible formats**: `markdown` and `html` only. PDF, plaintext, and zip are not eligible for link rewriting.
 - **Scope**: rewrites image `src` attributes and their outer anchor `href` wrappers; rewrites attachment `<a href>` links. Does **not** rewrite inter-page, inter-book, inter-chapter, or inter-shelf links (deferred to a future issue).
+- **Special characters**: links are percent-encoded so that they work, such as `42-my%20file.pdf` for a file named `42-my file.pdf`.
 - **Removed key**: the legacy `modify_markdown` key was removed in v3.0.0. Rename it to `modify_links` in your configuration.
 
 ### Markdown example
@@ -171,7 +184,7 @@ The configuration item, `assets.modify_links`, can be set to `true` to rewrite i
 [![pool-topology-1.png](https://demo.bookstack/uploads/images/gallery/2023-07/scaled-1680-/pool-topology-1.png)](https://demo.bookstack/uploads/images/gallery/2023-07/pool-topology-1.png)
 
 ## after
-[![pool-topology-1.png](images/{page_name}/pool-topology-1.png)](images/{page_name}/pool-topology-1.png)
+[![pool-topology-1.png](images/{page_name}/31-pool-topology-1.png)](images/{page_name}/31-pool-topology-1.png)
 ```
 
 ### HTML example
@@ -192,8 +205,8 @@ Images appear in one of two forms; both are localized:
 </a>
 
 <!-- after (both forms): src and href point at the one local file -->
-<a href="images/{page_name}/pool-topology-1.png">
-  <img src="images/{page_name}/pool-topology-1.png">
+<a href="images/{page_name}/31-pool-topology-1.png">
+  <img src="images/{page_name}/31-pool-topology-1.png">
 </a>
 ```
 
@@ -208,7 +221,7 @@ Attachment links are rewritten from the live URL to a local relative path.
 <a href="https://demo.bookstack/attachments/42">my-config.yml</a>
 
 <!-- after -->
-<a href="attachments/{page_name}/my-config.yml">my-config.yml</a>
+<a href="attachments/{page_name}/42-my-config.yml">my-config.yml</a>
 ```
 
 ### Known limitations

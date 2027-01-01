@@ -28,7 +28,7 @@ _LISTINGS = {
         {"id": 11, "uploaded_to": 7, "url": _GOOD_IMAGE},
     ],
     _ATTACHMENT_LIST: [
-        {"id": 30, "uploaded_to": 7, "name": "notes.txt", "external": False},
+        {"id": 30, "uploaded_to": 7, "name": "notes.txt", "extension": "txt", "external": False},
     ],
 }
 
@@ -91,8 +91,8 @@ class TestUnreachableRequest:
         archiver, files = export_page(_BAD_IMAGE, error, export_workers=export_workers)
 
         assert set(files) == {
-            "book/page.md", "book/images/page/good.png", "book/attachments/page/notes.txt"}
-        assert archiver.failed_asset_downloads == ["images/page/bad.png"]
+            "book/page.md", "book/images/page/11-good.png", "book/attachments/page/30-notes.txt"}
+        assert archiver.failed_asset_downloads == ["images/page/10-bad.png"]
         assert not archiver.failed_node_exports
         assert archiver.archive_file.endswith("_partial.tgz")
 
@@ -100,8 +100,8 @@ class TestUnreachableRequest:
         archiver, files = export_page(_ATTACHMENT, error)
 
         assert set(files) == {
-            "book/page.md", "book/images/page/good.png", "book/images/page/bad.png"}
-        assert archiver.failed_asset_downloads == ["attachments/page/notes.txt"]
+            "book/page.md", "book/images/page/11-good.png", "book/images/page/10-bad.png"}
+        assert archiver.failed_asset_downloads == ["attachments/page/30-notes.txt"]
         assert not archiver.failed_node_exports
 
     def test_book_level_image_keeps_the_book(self, tmp_path, build_node, error):
@@ -116,20 +116,20 @@ class TestUnreachableRequest:
         files = _archive(archiver, {1: book})
 
         assert f"content of {_BOOK_MARKDOWN}".encode() in files.values()
-        assert archiver.failed_asset_downloads == ["images/page/bad.png"]
+        assert archiver.failed_asset_downloads == ["images/page/10-bad.png"]
         assert not archiver.failed_node_exports
 
     def test_image_listing_keeps_page_and_attachments(self, export_page, error):
         archiver, files = export_page(_IMAGE_LIST, error)
 
-        assert set(files) == {"book/page.md", "book/attachments/page/notes.txt"}
+        assert set(files) == {"book/page.md", "book/attachments/page/30-notes.txt"}
         assert archiver.failed_asset_downloads == ["images (listing failed)"]
 
     def test_attachment_listing_keeps_page_and_images(self, export_page, error):
         archiver, files = export_page(_ATTACHMENT_LIST, error)
 
         assert set(files) == {
-            "book/page.md", "book/images/page/good.png", "book/images/page/bad.png"}
+            "book/page.md", "book/images/page/11-good.png", "book/images/page/10-bad.png"}
         assert archiver.failed_asset_downloads == ["attachments (listing failed)"]
 
     def test_page_format_skips_only_that_format(self, export_page, error):
@@ -150,8 +150,8 @@ def _linked_client():
     attachment = {"uploaded_to": 7, "external": False}
     listings = {
         _IMAGE_LIST: [{"id": 11, "uploaded_to": 7, "url": _GOOD_IMAGE}],
-        _ATTACHMENT_LIST: [{"id": 6, "name": "six.txt", **attachment},
-                           {"id": 60, "name": "sixty.txt", **attachment}],
+        _ATTACHMENT_LIST: [{"id": 6, "name": "six.txt", "extension": "txt", **attachment},
+                           {"id": 60, "name": "sixty.txt", "extension": "txt", **attachment}],
     }
     downloads = {}
     for id_ in (6, 60):
@@ -214,10 +214,10 @@ def test_modify_links_requests_each_asset_once(tmp_path, build_node):
         _IMAGE_LIST, _ATTACHMENT_LIST, _GOOD_IMAGE,
         f"{_ATTACHMENT_LIST}/6", f"{_ATTACHMENT_LIST}/60", _MARKDOWN, _HTML])
     assert files["book/page.md"].decode() == (
-        "[![i](images/page/good.png)](images/page/good.png) "
-        "[s](attachments/page/six.txt) [t](attachments/page/sixty.txt)")
+        "[![i](images/page/11-good.png)](images/page/11-good.png) "
+        "[s](attachments/page/6-six.txt) [t](attachments/page/60-sixty.txt)")
     assert files["book/page.html"].decode() == (
-        '<a href="attachments/page/six.txt">s</a> <a href="attachments/page/sixty.txt">t</a>')
+        '<a href="attachments/page/6-six.txt">s</a> <a href="attachments/page/60-sixty.txt">t</a>')
     assert not failed
 
 
@@ -231,10 +231,10 @@ def test_failed_attachment_keeps_its_original_link(tmp_path, build_node):
         broken, build_node, fail_at=urls.index(f"{_ATTACHMENT_LIST}/60"))
 
     assert files["book/page.md"].decode().endswith(
-        f"[s](attachments/page/six.txt) [t]({_WIKI_ATTACHMENT}/60)")
+        f"[s](attachments/page/6-six.txt) [t]({_WIKI_ATTACHMENT}/60)")
     assert files["book/page.html"].decode() == (
-        f'<a href="attachments/page/six.txt">s</a> <a href="{_WIKI_ATTACHMENT}/60">t</a>')
-    assert failed == ["attachments/page/sixty.txt"]
+        f'<a href="attachments/page/6-six.txt">s</a> <a href="{_WIKI_ATTACHMENT}/60">t</a>')
+    assert failed == ["attachments/page/60-sixty.txt"]
 
 
 def test_page_survives_any_single_failed_request(tmp_path, build_node):

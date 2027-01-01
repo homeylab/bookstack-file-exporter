@@ -4,7 +4,8 @@ import logging
 import re
 import base64
 import binascii
-from urllib.parse import urlparse
+from os.path import splitext
+from urllib.parse import quote, urlparse
 
 # pylint: disable=import-error
 from requests import Response
@@ -21,6 +22,30 @@ _ATTACHMENT_DIR_NAME = "attachments"
 # HTML rewriting strips it to look up the full-size URL; markdown rewriting uses it to
 # find the scaled copies of an image.
 _SCALED_RE = re.compile(r'/scaled-\d+-/')
+
+# Slashes, the other characters Windows forbids in file names, and control characters.
+_UNSAFE_CHARS_RE = re.compile(r'[/\\:*?"<>|\x00-\x1f\x7f-\x9f]')
+
+# Most file systems can't extract a file whose name is longer than this.
+_MAX_FILE_NAME_BYTES = 255
+
+
+def _get_file_name(id_: int, name: str, extension: str) -> str:
+    """Name an asset's file `{id}-{name}`, such as `60-report.pdf`.
+
+    Names can repeat on a page, so the ID keeps files apart. `extension` includes its
+    dot. It is added when the name lacks it, and survives when a long name is cut.
+    """
+    if not name.lower().endswith(extension.lower()):
+        name += extension
+    file_name = _UNSAFE_CHARS_RE.sub("-", f"{id_}-{name}")
+    if len(file_name.encode()) <= _MAX_FILE_NAME_BYTES:
+        return file_name
+    stem_length = len(file_name) - len(extension)
+    stem, extension = file_name[:stem_length], file_name[stem_length:]
+    stem_bytes = stem.encode()[:_MAX_FILE_NAME_BYTES - len(extension.encode())]
+    # "ignore" drops a character that was cut in half
+    return stem_bytes.decode(errors="ignore") + extension
 
 
 class AssetDecodeError(Exception):
@@ -72,7 +97,8 @@ class ImageNode(AssetNode):  # pylint: disable=too-few-public-methods  # holds d
         super().__init__(meta_data)
         self.download_url: str = meta_data['url']
         self.page_url: str = meta_data['url']
-        self.name: str = self.download_url.split('/')[-1]
+        url_name = self.download_url.split('/')[-1]
+        self.name: str = _get_file_name(self.id_, url_name, splitext(url_name)[1])
         log.debug("Image node has generated url: %s", self.download_url)
         self._relative_path_prefix = f"{_IMAGE_DIR_NAME}"
 
@@ -93,7 +119,10 @@ class AttachmentNode(AssetNode):
         super().__init__(meta_data)
         self.download_url: str = f"{base_url}/{self.id_}"
         self.page_url: str = ""  # known after the download, see set_page_url
-        self.name = meta_data['name']
+        # The name is a title that users can change. BookStack keeps the extension of
+        # the uploaded file separately, without a dot. It is empty if there was none.
+        extension = f".{meta_data['extension']}" if meta_data['extension'] else ""
+        self.name = _get_file_name(self.id_, meta_data['name'], extension)
         log.debug("Attachment node has generated url: %s", self.download_url)
         self._relative_path_prefix = f"{_ATTACHMENT_DIR_NAME}"
 
@@ -301,9 +330,10 @@ class AssetArchiver:
             asset_nodes: list[ImageNode | AttachmentNode]) -> dict[str, str]:
         """Build a {remote_url: local_relative_path} map for all asset nodes.
 
-        Leaves out nodes without a page_url: an empty key would match between every
-        byte of the page."""
-        return {node.page_url: node.get_relative_path(page_name)
+        Paths are percent-encoded, because a link can't contain characters such as
+        spaces. Leaves out nodes without a page_url: an empty key would match between
+        every byte of the page."""
+        return {node.page_url: quote(node.get_relative_path(page_name))
                 for node in asset_nodes if node.page_url}
 
     @staticmethod

@@ -40,7 +40,7 @@ class TestPhase3HtmlRewrite:
     ):
         """update_asset_links_html must slim wrapped base64 src to the anchor's local path
         (Phase 2). The fixture uses <a href=canonical><img src=data:...> where canonical
-        is the image_node's page_url, so the blob is replaced by images/my-page/screenshot.png."""
+        is the image_node's page_url, so the blob becomes images/my-page/42-screenshot.png."""
         result = asset_archiver.update_asset_links_html(
             "my-page", html_anchor_wrapped_page, [image_node]
         )
