@@ -173,8 +173,9 @@ If an API call to get an attachment or its metadata fails, the exporter will ski
 The configuration item, `assets.modify_links`, can be set to `true` to rewrite image and attachment URL links in exported files to local relative paths. This feature makes your `markdown` and `html` exports fully portable — assets resolve locally without a network connection to the Bookstack instance.
 
 - **Eligible formats**: `markdown` and `html` only. PDF, plaintext, and zip are not eligible for link rewriting.
-- **Scope**: rewrites image `src` attributes and their outer anchor `href` wrappers; rewrites attachment `<a href>` links. Does **not** rewrite inter-page, inter-book, inter-chapter, or inter-shelf links (deferred to a future issue).
+- **Scope**: rewrites image `src` attributes and their outer anchor `href` wrappers; rewrites links to attachments and embedded attachments, such as videos, audio and PDFs. Does **not** rewrite inter-page, inter-book, inter-chapter, or inter-shelf links (deferred to a future issue).
 - **Special characters**: links are percent-encoded so that they work, such as `42-my%20file.pdf` for a file named `42-my file.pdf`.
+- **Page text**: if a page also shows a rewritten URL as text, such as in a code block, that text changes too. In `markdown`, this happens even if the page doesn't link to the URL.
 - **Removed key**: the legacy `modify_markdown` key was removed in v3.0.0. Rename it to `modify_links` in your configuration.
 
 ### Markdown example
