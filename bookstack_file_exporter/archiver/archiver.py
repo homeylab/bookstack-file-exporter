@@ -260,8 +260,8 @@ class Archiver:
 
     @property
     def failed_assets(self) -> list[str]:
-        """Assets not downloaded, listed or linked after fetch failures. Only counted:
-        entries are prefix/page/name paths, some with a note."""
+        """Assets not downloaded or listed after fetch failures. Only counted:
+        entries are prefix/page/name paths, or a note for a failed listing."""
         return self._archiver.failed_asset_downloads
 
     @property

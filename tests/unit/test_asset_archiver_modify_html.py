@@ -110,7 +110,7 @@ class TestPhase4PageArchiverDispatch:  # pylint: disable=too-few-public-methods
             {5: [mock_image_node]} if asset_type == "images" else {}
         )
         mock_asset.get_asset_bytes.return_value = b"img_bytes"
-        mock_asset.update_asset_links_html.return_value = (b"<html>rewritten</html>", [])
+        mock_asset.update_asset_links_html.return_value = b"<html>rewritten</html>"
 
         parent_node = build_node(id=1, name="my-book", slug="my-book")
         page = build_node(id=5, name="test-page", slug="test-page", parent=parent_node)
@@ -242,7 +242,7 @@ class TestPhase4PageArchiverDispatch:  # pylint: disable=too-few-public-methods
             "update_asset_links_html should be called when some assets succeed"
         )
         for c in calls:
-            nodes_arg = c.args[3] if len(c.args) > 3 else c.kwargs.get("asset_nodes", [])
+            nodes_arg = c.args[2] if len(c.args) > 2 else c.kwargs.get("asset_nodes", [])
             assert bad_node not in nodes_arg, "failed node must not be passed to html rewrite"
             assert good_node in nodes_arg, "successful node must be passed to html rewrite"
 
@@ -258,18 +258,9 @@ class TestE2eHtmlRewrite:  # pylint: disable=too-few-public-methods
 
     Verifies that archive rewrites image URLs in HTML exports
     to local relative paths end-to-end without mocking internal components.
-    Requires Task 1 fix (skip redundant API call for ImageNode in HTML mode).
 
     PAGE_HTML uses a base64 data: URI for img src — matching how real
     BookStack page exports embed images. This is fixture realism only.
-
-    Task 1's optimization is proven by the http_get_request.call_count
-    assertion below, NOT by the base64 src. With Task 1: 1 HTTP call
-    (asset bytes only). Without Task 1: 2 HTTP calls (asset bytes +
-    redundant get_asset_data). The other assertions (anchor rewritten,
-    IMAGE_URL absent) pass in both states because 'content' in MagicMock()
-    is False, so _get_html_url_strs returns [] and url_map falls back to
-    {page_url: local_path} either way.
     """
 
     IMAGE_ID = 42
@@ -367,8 +358,7 @@ class TestE2eHtmlRewrite:  # pylint: disable=too-few-public-methods
 
         assert http_client.http_get_request.call_count == 1, (
             f"expected 1 HTTP call (asset bytes only); "
-            f"got {http_client.http_get_request.call_count} — "
-            f"Task 1 short-circuit not firing"
+            f"got {http_client.http_get_request.call_count}"
         )
 
 
@@ -413,8 +403,8 @@ class TestRemoteScaledImgSrc:
             http_client,
         )
         node = ImageNode({"id": 1, "uploaded_to": 5, "url": self.CANONICAL_URL})
-        result, _ = archiver.update_asset_links_html(
-            "images", "test-page", self.PAGE_HTML.encode(), [node]
+        result = archiver.update_asset_links_html(
+            "test-page", self.PAGE_HTML.encode(), [node]
         )
 
         local_path = b"images/test-page/foo.png"
@@ -474,8 +464,8 @@ class TestBase64ImgSrcSlimming:
             '</a></body></html>'
         ).encode()
 
-        result, _ = archiver.update_asset_links_html(
-            "images", "test-page", page_html, [node]
+        result = archiver.update_asset_links_html(
+            "test-page", page_html, [node]
         )
 
         local_path = b"images/test-page/bar.png"
@@ -499,8 +489,8 @@ class TestBase64ImgSrcSlimming:
             '</body></html>'
         ).encode()
 
-        result, _ = archiver.update_asset_links_html(
-            "images", "test-page", page_html, [node]
+        result = archiver.update_asset_links_html(
+            "test-page", page_html, [node]
         )
 
         assert self.BASE64_BLOB.encode() in result, (

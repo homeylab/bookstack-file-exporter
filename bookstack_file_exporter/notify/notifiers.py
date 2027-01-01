@@ -78,7 +78,7 @@ def _content_failure_bullets(result: NotifyResult | None) -> list[str]:
             f"- content: {len(result.failed_nodes)} {label} export(s) failed")
     if result.failed_assets:
         bullets.append(
-            f"- assets: {len(result.failed_assets)} asset download(s) failed")
+            f"- assets: {len(result.failed_assets)} asset(s) failed")
     return bullets
 
 # pylint: disable=too-few-public-methods

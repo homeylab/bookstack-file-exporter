@@ -515,7 +515,7 @@ class TestContentFailureBullets:
         body = notifier._text_body(None, result)
         assert "Failed:" in body
         assert "- content: 1 page export(s) failed" in body
-        assert "- assets: 2 asset download(s) failed" in body
+        assert "- assets: 2 asset(s) failed" in body
         assert "completed with errors" in body
         # counts only: paths stay in logs, never in the notification body
         assert "my-book/secret.md" not in body
@@ -541,7 +541,7 @@ class TestContentFailureBullets:
         result = NotifyResult(status=ExportStatus.SUCCESS, local="/bkps/export.tgz")
         body = notifier._text_body(None, result)
         assert "export(s) failed" not in body
-        assert "download(s) failed" not in body
+        assert "asset(s) failed" not in body
 
     def test_markdown_body_same_bullets(self):
         notifier = _make_notifier()
@@ -552,7 +552,7 @@ class TestContentFailureBullets:
         body = notifier._markdown_body(None, result)
         assert "**Failed:**" in body
         assert "- content: 1 page export(s) failed" in body
-        assert "- assets: 1 asset download(s) failed" in body
+        assert "- assets: 1 asset(s) failed" in body
 
     def test_partial_without_archive_renders(self):
         """Total content loss: local=None, ledger populated -- body must still

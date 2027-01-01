@@ -168,9 +168,9 @@ class TestRewriteOrder:
         archiver.asset_archiver.get_asset_bytes.return_value = b"DATA"
 
         rewrite_order = []
-        def _track_rewrite(asset_type, page_name, data, assets):
-            rewrite_order.append(asset_type)
-            return data, []
+        def _track_rewrite(_page_name, data, assets):
+            rewrite_order.extend(assets)
+            return data
         archiver.asset_archiver.update_asset_links.side_effect = _track_rewrite
 
         written = {}
@@ -181,7 +181,7 @@ class TestRewriteOrder:
         ):
             archiver.archive({7: page})
 
-        assert rewrite_order == ["images", "attachments"], (
+        assert rewrite_order == [img, att], (
             f"Expected images before attachments, got {rewrite_order}"
         )
 

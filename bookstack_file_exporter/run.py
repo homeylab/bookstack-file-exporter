@@ -350,7 +350,7 @@ def exporter(config: ConfigNode, stop: threading.Event | None = None) -> NotifyR
                 raise NoContentArchivedError(
                     f"no {export_level} content was archived: "
                     f"{len(archive.failed_nodes)} {level_word} export(s) and "
-                    f"{len(archive.failed_assets)} asset download(s) failed")
+                    f"{len(archive.failed_assets)} asset(s) failed")
         elif not archive.has_exported_content:
             log.warning("No %s content was archived. Nothing to upload", export_level)
             return NotifyResult(status=ExportStatus.EMPTY, export_level=export_level)

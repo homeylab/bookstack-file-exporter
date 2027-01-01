@@ -67,13 +67,13 @@ Uploaded to:
 
 Failed:
 - content: 2 page export(s) failed
-- assets: 115 asset download(s) failed
+- assets: 115 asset(s) failed
 ```
 The success body reports the archive details only when an archive is produced. `Archive:` shows the local `.tgz` path (with `(removed locally after upload)` when it was uploaded then deleted), `Uploaded to:` lists each successful target as a `- name: destination` bullet, and the `Pruned:` group shows how many old archives `keep_last` retention removed — `local` for the export directory plus one bullet per remote target that deleted objects (zero-count targets are omitted).
 
 When a run completes but finds nothing to archive (an empty Bookstack instance, or filters that matched nothing), the notification title still reads "Success" — this is not a failure — but the body says so plainly and omits the `Archive:`/`Uploaded to:`/`Pruned:` sections entirely, since no archive was ever produced. It is gated the same as any other success (`apprise.on_success`), not `on_failure`.
 
-The partial body adds a `Failed:` group. Content dropped during export (a page/book/chapter export or an asset download that failed after retries) is reported first as count-only bullets — `- content: N <level> export(s) failed` and `- assets: N asset download(s) failed` — followed by one bullet per failed upload target, if any. Full per-path detail is not included in the notification; it is in the run logs.
+The partial body adds a `Failed:` group. Content dropped during export (a page/book/chapter export or an asset that could not be listed or downloaded after retries) is reported first as count-only bullets — `- content: N <level> export(s) failed` and `- assets: N asset(s) failed` — followed by one bullet per failed upload target, if any. Full per-path detail is not included in the notification; it is in the run logs.
 
 ### Body Format
 By default the notification body is sent as plain text (`body_format: text`), as shown in the examples above. Set `apprise.body_format: markdown` to render the body as Markdown instead: the headline and the `Uploaded to:`/`Pruned:`/`Failed:`/`Warnings:` group headers become bold, each group renders as a real bullet list, and values like paths, destinations, and error messages are quoted in code spans.
