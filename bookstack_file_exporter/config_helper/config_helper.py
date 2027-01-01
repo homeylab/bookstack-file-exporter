@@ -3,6 +3,7 @@ import argparse
 import logging
 # pylint: disable=import-error
 import yaml
+from requests.structures import CaseInsensitiveDict
 
 from bookstack_file_exporter.common.util import check_var, EXPORT_BASENAME
 from bookstack_file_exporter.config_helper import models
@@ -113,22 +114,14 @@ class ConfigNode:
         return [S3ProviderConfig(entry) for entry in self.user_inputs.object_storage or []]
 
     def _generate_headers(self) -> dict[str, str]:
-        headers = {}
-        # add additional_headers provided by user
-        if self.user_inputs.http_config.additional_headers:
-            for key, value in self.user_inputs.http_config.additional_headers.items():
-                headers[key] = value
+        # header names are case-insensitive, so 'authorization' must count as 'Authorization'
+        headers = CaseInsensitiveDict(self.user_inputs.http_config.additional_headers)
 
-        # add default headers
+        # do not override headers provided by user
         for key, value in _DEFAULT_HEADERS.items():
-            # do not override if user added one already with same key
-            if key not in headers:
-                headers[key] = value
-
-        # do not override user provided one
-        if 'Authorization' not in headers:
-            headers['Authorization'] = f"Token {self._token_id}:{self._token_secret}"
-        return headers
+            headers.setdefault(key, value)
+        headers.setdefault('Authorization', f"Token {self._token_id}:{self._token_secret}")
+        return dict(headers)
 
     def _generate_urls(self) -> dict[str, str]:
         urls = {key: f"{self.base_url}/{value}" for key, value in _API_PATHS.items()}

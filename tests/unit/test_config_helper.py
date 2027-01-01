@@ -1,13 +1,15 @@
 # pylint: disable=protected-access
 """Unit tests for the module-level config parsing seams extracted in R2."""
 import logging
+from argparse import Namespace
 from types import SimpleNamespace
 
 import pytest
+import responses
 import yaml
 from pydantic import ValidationError
 
-from bookstack_file_exporter.common.util import EXPORT_BASENAME
+from bookstack_file_exporter.common.util import EXPORT_BASENAME, HttpHelper
 from bookstack_file_exporter.config_helper import models
 from bookstack_file_exporter.config_helper.config_helper import (
     ConfigNode,
@@ -185,6 +187,45 @@ def test_generate_urls_preserves_existing_scheme(host):
     """Hosts that already carry a scheme are left untouched (no prefix added)."""
     urls = _config_with_host(host)._generate_urls()
     assert urls["books"] == f"{host}/api/books"
+
+
+# ---------------------------------------------------------------------------
+# ConfigNode.headers: additional_headers vs generated headers
+# ---------------------------------------------------------------------------
+def _sent_headers(tmp_path, monkeypatch, additional_headers):
+    """Headers that reach BookStack for a config with these additional_headers."""
+    monkeypatch.delenv("BOOKSTACK_TOKEN_ID", raising=False)
+    monkeypatch.delenv("BOOKSTACK_TOKEN_SECRET", raising=False)
+    config_file = tmp_path / "config.yml"
+    config_file.write_text(yaml.dump({
+        **_VALID_RAW, "http_config": {"additional_headers": additional_headers},
+    }), encoding="utf-8")
+    config = ConfigNode(Namespace(config_file=str(config_file), output_dir=""))
+    client = HttpHelper(config.headers, config.user_inputs.http_config, config.base_url)
+    with responses.RequestsMock() as mock:
+        mock.get("https://wiki.example.com/api/books")
+        client.http_get_request("https://wiki.example.com/api/books")
+        return mock.calls[0].request.headers
+
+
+@pytest.mark.parametrize("name", [
+    "Authorization", "authorization", "AUTHORIZATION",
+    "Content-Type", "content-type", "CONTENT-TYPE",
+])
+def test_user_header_replaces_generated_one_in_any_letter_case(tmp_path, monkeypatch, name):
+    """Header names are case-insensitive, so the user's value wins however it is written."""
+    sent = _sent_headers(tmp_path, monkeypatch, {name: "user-value"})
+
+    assert sent[name] == "user-value"
+
+
+def test_generated_headers_sent_alongside_unrelated_user_header(tmp_path, monkeypatch):
+    """A user header with another name leaves the generated ones in place."""
+    sent = _sent_headers(tmp_path, monkeypatch, {"X-Test": "user-value"})
+
+    assert sent["X-Test"] == "user-value"
+    assert sent["Authorization"] == "Token abc:def"
+    assert sent["Content-Type"] == "application/json; charset=utf-8"
 
 
 # ---------------------------------------------------------------------------
