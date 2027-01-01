@@ -292,7 +292,7 @@ class TestE2eHtmlRewrite:  # pylint: disable=too-few-public-methods
     def test_html_image_url_rewritten_to_local_path(self, tmp_path, build_node):
         """Full pipeline rewrites remote image URL in HTML export to local relative path.
         Phase 2: the anchor-wrapped base64 img src is also slimmed to the local path.
-        Both href and src point at images/test-page/photo.png; the data: blob is gone.
+        Both href and src point at images/test-page/42-photo.png; the data: blob is gone.
         """
         config = self._make_config()
         archive_dir = str(tmp_path / "bookstack-test")
@@ -338,7 +338,7 @@ class TestE2eHtmlRewrite:  # pylint: disable=too-few-public-methods
         html_bytes = next(iter(html_files.values()))
 
         assert re.search(
-            rb'<a href="images/test-page/photo\.png">',
+            rb'<a href="images/test-page/42-photo\.png">',
             html_bytes,
         ), "anchor href must be rewritten to local relative path"
 
@@ -347,8 +347,8 @@ class TestE2eHtmlRewrite:  # pylint: disable=too-few-public-methods
         )
 
         # Phase 2: wrapped base64 src is slimmed to the same local file as the anchor href.
-        local_path = b'images/test-page/photo.png'
-        assert re.search(rb'src="images/test-page/photo\.png"', html_bytes), (
+        local_path = b'images/test-page/42-photo.png'
+        assert re.search(rb'src="images/test-page/42-photo\.png"', html_bytes), (
             f"wrapped base64 src must be rewritten to local path; got: {html_bytes!r}"
         )
         assert b'data:image/png;base64,' not in html_bytes, (
@@ -393,7 +393,7 @@ class TestRemoteScaledImgSrc:
 
     def test_remote_scaled_src_and_href_rewritten_to_local(self):
         """Both scaled img src and canonical anchor href are rewritten to
-        images/test-page/foo.png."""
+        images/test-page/1-foo.png."""
         http_client = MagicMock(spec=HttpHelper)
         archiver = AssetArchiver(
             {
@@ -407,7 +407,7 @@ class TestRemoteScaledImgSrc:
             "test-page", self.PAGE_HTML.encode(), [node]
         )
 
-        local_path = b"images/test-page/foo.png"
+        local_path = b"images/test-page/1-foo.png"
         assert local_path in result, (
             f"expected local path {local_path!r} in output; got: {result!r}"
         )
@@ -468,7 +468,7 @@ class TestBase64ImgSrcSlimming:
             "test-page", page_html, [node]
         )
 
-        local_path = b"images/test-page/bar.png"
+        local_path = b"images/test-page/2-bar.png"
         assert local_path in result, (
             f"expected local path {local_path!r} in output; got: {result!r}"
         )

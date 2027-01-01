@@ -122,6 +122,7 @@ def attachment_node():
         "id": 99,
         "uploaded_to": 7,
         "name": "project-spec.pdf",
+        "extension": "pdf",
         "external": False,
     }
     return AttachmentNode(meta, "https://wiki.example.com/attachments")

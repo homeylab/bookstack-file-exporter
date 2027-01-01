@@ -81,7 +81,7 @@ class TestPhase0BaselineMd:
 
         # Passed node's URLs rewritten to local path
         assert success_url.encode() not in result
-        assert b"images/my-page/screenshot.png" in result
+        assert b"images/my-page/42-screenshot.png" in result
         # Filtered node's URL must remain — never reached the substitution loop
         assert failed_url.encode() in result
 
@@ -102,7 +102,7 @@ class TestPhase1MdFixes:
 
         result = asset_archiver.update_asset_links("my-page", page_data, [node])
 
-        assert result == (b"![a](images/my-page/a+(1).png) "
+        assert result == (b"![a](images/my-page/1-a%2B%281%29.png) "
                           b"![b](https://wiki.example.com/uploads/scaled-1680-/a+(1)xpng)")
 
     def test_update_asset_links_rewrites_scaled_copy_of_that_image_only(
@@ -115,7 +115,7 @@ class TestPhase1MdFixes:
 
         result = asset_archiver.update_asset_links("my-page", page_data, [image_node])
 
-        assert result == (b"![a](images/my-page/screenshot.png) "
+        assert result == (b"![a](images/my-page/42-screenshot.png) "
                           b"![b](" + gallery + b"/2024-02/scaled-1680-/screenshot.png)")
 
     def test_update_asset_links_rewrites_both_urls_from_anchor_wrapped_md(
@@ -167,9 +167,9 @@ def test_get_asset_bytes_unknown_type_raises_valueerror(asset_archiver):
 
 def test_create_attachment_map_skips_external(asset_archiver):
     json_data = [
-        {"id": 1, "uploaded_to": 7, "name": "a.pdf", "external": False},
-        {"id": 2, "uploaded_to": 7, "name": "ext", "external": True},
-        {"id": 3, "uploaded_to": 9, "name": "b.pdf", "external": False},
+        {"id": 1, "uploaded_to": 7, "name": "a.pdf", "extension": "pdf", "external": False},
+        {"id": 2, "uploaded_to": 7, "name": "ext", "extension": "", "external": True},
+        {"id": 3, "uploaded_to": 9, "name": "b.pdf", "extension": "pdf", "external": False},
     ]
     result = asset_archiver._create_attachment_map(json_data)
     assert set(result.keys()) == {7, 9}
@@ -251,9 +251,9 @@ class TestGetImageBytesPublicFirst:
 
         asset_archiver.get_asset_bytes("images", image_node)
 
-        assert image_node.name == "screenshot.png"
+        assert image_node.name == "42-screenshot.png"
         relative_path = image_node.get_relative_path("my-page")
-        assert relative_path == "images/my-page/screenshot.png"
+        assert relative_path == "images/my-page/42-screenshot.png"
         assert not relative_path.endswith("data")
 
     def test_public_image_uses_public_url_only(self, asset_archiver, image_node):
