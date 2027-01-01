@@ -196,6 +196,27 @@ def test_http_get_request_non_2xx_raises_http_error(http_config, status_code, ca
 
 
 # ---------------------------------------------------------------------------
+# http_get_request — invalid urls that requests itself lets through as ValueError
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("host", ["a..b", "a" * 64 + ".example"])
+def test_http_get_request_unusable_host_raises_invalid_url(http_config, host):
+    """Not mocked: the host is rejected before any DNS lookup or connection."""
+    client = HttpHelper(headers={}, config=http_config, base_url=BASE)
+    with pytest.raises(requests.exceptions.InvalidURL):
+        client.http_get_request(f"http://{host}/image.png")
+
+
+@responses.activate
+@pytest.mark.parametrize("location", ["http://cdn.test.example:99999/x", "http://[abc/x"])
+def test_http_get_request_redirect_to_invalid_url_raises_invalid_url(http_config, location):
+    client = HttpHelper(headers={}, config=http_config, base_url=BASE)
+    responses.get(f"{BASE}/image.png", status=302, headers={"Location": location})
+    with pytest.raises(requests.exceptions.InvalidURL):
+        client.http_get_request(f"{BASE}/image.png")
+
+
+# ---------------------------------------------------------------------------
 # http_get_request — retry logic
 # ---------------------------------------------------------------------------
 

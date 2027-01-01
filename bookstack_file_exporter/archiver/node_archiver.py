@@ -3,7 +3,7 @@ import os
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 # pylint: disable=import-error
-from requests.exceptions import HTTPError, RetryError
+from requests.exceptions import RequestException
 from bookstack_file_exporter.exporter.node import Node
 from bookstack_file_exporter.archiver import util as archiver_util
 from bookstack_file_exporter.archiver.asset_archiver import (
@@ -206,7 +206,7 @@ class NodeArchiver:
             try:
                 asset_data = self.asset_archiver.get_asset_bytes(
                     asset_type, asset_node)
-            except (HTTPError, RetryError, AssetDecodeError) as exc:
+            except (RequestException, AssetDecodeError) as exc:
                 failed_assets.add(asset_node.id_)
                 log.error("Failed to get image or attachment data "
                           "for asset located at: %s - skipping (%s)",
@@ -221,11 +221,11 @@ class NodeArchiver:
             return {}
         try:
             return self.asset_archiver.get_asset_nodes('images')
-        except (HTTPError, RetryError):
+        except RequestException as exc:
             # Degrade like every other network call here: a transient listing failure
             # drops image assets for this run (-> PARTIAL) instead of aborting the whole
             # backup. Empty map means nodes still export, just without image rewriting.
-            log.error("Failed to list image metadata - skipping image assets this run")
+            log.error("Failed to list image metadata - skipping image assets this run (%s)", exc)
             self.failed_asset_downloads.append("images (listing failed)")
             return {}
 
@@ -234,8 +234,9 @@ class NodeArchiver:
             return {}
         try:
             return self.asset_archiver.get_asset_nodes('attachments')
-        except (HTTPError, RetryError):
-            log.error("Failed to list attachment metadata - skipping attachments this run")
+        except RequestException as exc:
+            log.error("Failed to list attachment metadata - skipping attachments this run (%s)",
+                      exc)
             self.failed_asset_downloads.append("attachments (listing failed)")
             return {}
 
@@ -310,7 +311,7 @@ class NodeArchiver:
                              image_map: dict[int, list],
                              attachment_map: dict[int, list]):
         """One node at a time. Same skip-and-continue contract as
-        _export_nodes_parallel: a node raising a non-HTTP error is logged and
+        _export_nodes_parallel: a node raising a non-request error is logged and
         recorded in the ledger (-> PARTIAL) instead of aborting the run --
         EXCEPT ArchiveWriteError, which poisons the shared tar stream for
         every later node, so it propagates and fails the run fast.
@@ -344,7 +345,7 @@ class NodeArchiver:
             with-block exit waits for them to finish.
         The explicit shutdown(cancel_futures=True) is required: the with-exit shutdown
         runs WITHOUT cancel_futures, so without this call queued work would all run.
-        A worker raising a non-HTTP error (HTTPError/RetryError are already swallowed
+        A worker raising a non-request error (RequestException is already swallowed
         per-format inside _export_node) is logged and skipped so one bad node never
         aborts the run - EXCEPT ArchiveWriteError: that means the shared tar stream
         is poisoned and no later node can be written, so the run aborts promptly
@@ -426,9 +427,9 @@ class NodeArchiver:
             url = f"{self.api_urls[resource_type]}/{node.id_}/export/{fmt}"
             try:
                 data = self._get_node_data(url)
-            except (HTTPError, RetryError):
-                log.error("Failed to get %s data for node id=%d format=%s - skipping",
-                          resource_type, node.id_, fmt)
+            except RequestException as exc:
+                log.error("Failed to get %s data for node id=%d format=%s - skipping (%s)",
+                          resource_type, node.id_, fmt, exc)
                 failures.nodes.append(
                     f"{self._node_output_path(node)}{_FILE_EXTENSION_MAP[fmt]}")
                 continue

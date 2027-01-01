@@ -254,7 +254,7 @@ def test_asset_decode_failure_skips_asset_and_keeps_page(tmp_path, build_node):
 def test_image_validation_failure_skips_asset_and_keeps_page(tmp_path, build_node):
     """A _validate_image_response failure (issue #145 login-HTML detection)
     raises AssetDecodeError, which _archive_node_assets' asset-level
-    `except (HTTPError, RetryError, AssetDecodeError)` catches exactly like a
+    `except (RequestException, AssetDecodeError)` catches exactly like a
     failed download: the image is recorded as failed, but the page itself
     still exports (-> PARTIAL, not abort)."""
     config = _make_config(formats=["markdown"], export_images=True,
