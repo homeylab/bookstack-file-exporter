@@ -48,7 +48,8 @@ class ContentFailures:
     the coordinating thread instead of workers mutating shared archiver state.
     """
     nodes: list[str] = field(default_factory=list)   # node exports (path + format ext)
-    assets: list[str] = field(default_factory=list)  # asset downloads (get_relative_path)
+    # asset downloads (get_relative_path), and assets whose links were not rewritten
+    assets: list[str] = field(default_factory=list)
     # True once at least one format export for this node landed in the tar.
     # Deliberately NOT set by asset/meta writes: documents are the deliverable,
     # and assets without any document content are not a restorable backup.
@@ -108,7 +109,8 @@ class NodeArchiver:
         self._stop = None
         # Content-loss ledger: paths this run failed to produce (node exports,
         # archive-relative) or download (assets, prefix/page/name -- only ever
-        # counted, never resolved against the tar). Merged only by the coordinating
+        # counted, never resolved against the tar). The asset list also holds
+        # failed listings and assets whose links were not rewritten. Merged only by the coordinating
         # thread — the serial loop or the as_completed loop — from _export_node's
         # returned ContentFailures, so no lock is needed even with
         # export_workers > 1. A non-empty ledger downgrades the run to PARTIAL;

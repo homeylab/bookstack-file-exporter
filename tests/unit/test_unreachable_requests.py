@@ -224,3 +224,55 @@ class TestUnreachableLinkLookup:
         assert archiver.failed_asset_downloads == [
             "attachments/page/sixty.txt (link not rewritten)"]
         assert not archiver.failed_node_exports
+
+
+def _export_failing_request(archive_dir, build_node, fail_at=None):
+    """Export one page, failing request number fail_at.
+
+    Returns the requested urls in order and the files in the archive."""
+    client = _linked_client(set(), None)
+    requested = []
+
+    def _count(real_request):
+        def _request(*args, **kwargs):
+            requested.append(args[0] if args else kwargs["url"])
+            if len(requested) - 1 == fail_at:
+                raise RequestsConnectionError("connection refused")
+            return real_request(*args, **kwargs)
+        return _request
+
+    for name in ("http_get_request", "http_get_all"):
+        method = getattr(client, name)
+        method.side_effect = _count(method.side_effect)
+    archiver = PageArchiver(
+        str(archive_dir / "bkp"),
+        make_mock_config(export_images=True, export_attachments=True, modify_links=True,
+                         formats=["markdown", "html"]),
+        client)
+    book = build_node(id=1, name="book", slug="book")
+    page = build_node(id=7, name="page", slug="page", parent=book)
+    files = _archive(archiver, {7: page})
+    return requested, files
+
+
+def test_page_survives_any_single_failed_request(tmp_path, build_node):
+    """Fails each request of an export in turn, so a request added later without
+    error handling is caught without having to name it here."""
+    page_files = {_MARKDOWN: "book/page.md", _HTML: "book/page.html"}
+    (tmp_path / "clean").mkdir()
+    urls, files = _export_failing_request(tmp_path / "clean", build_node)
+    assert set(page_files.values()) <= set(files)
+    # both listings, a download per asset, a link lookup and both page formats
+    assert {_IMAGE_LIST, _ATTACHMENT_LIST, _GOOD_IMAGE, _IMAGE_DETAIL,
+            f"{_ATTACHMENT_LIST}/6", _MARKDOWN, _HTML} <= set(urls)
+
+    lost = {}
+    for index, url in enumerate(urls):
+        (tmp_path / str(index)).mkdir()
+        _, files = _export_failing_request(tmp_path / str(index), build_node, fail_at=index)
+        # a failed page export may only lose its own format
+        expected = {name for page, name in page_files.items() if page != url}
+        if expected - set(files):
+            lost[f"request {index}: {url}"] = expected - set(files)
+
+    assert not lost
