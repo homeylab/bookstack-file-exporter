@@ -18,6 +18,19 @@ log = logging.getLogger(__name__)
 _IMAGE_DIR_NAME = "images"
 _ATTACHMENT_DIR_NAME = "attachments"
 
+# The HTML tags that can show or link to an asset, and the attribute holding its URL.
+# Besides links and images, these are the media tags that BookStack's editor supports.
+_URL_ATTRIBUTES = {
+    "a": "href",
+    "img": "src",
+    "video": "src",
+    "audio": "src",
+    "source": "src",
+    "iframe": "src",
+    "embed": "src",
+    "object": "data",
+}
+
 # Matches BookStack's scaled-thumbnail path segment, e.g. /scaled-1680-/ or /scaled-300-/.
 # HTML rewriting strips it to look up the full-size URL; markdown rewriting uses it to
 # find the scaled copies of an image.
@@ -285,10 +298,11 @@ class AssetArchiver:
         if not asset_nodes:
             return page_data
         url_map = self._build_url_map(page_name, asset_nodes)
-        # Parse to find which URLs appear in HTML element attributes (img src, a href).
-        # Do NOT remove this filter — passing url_map directly to _apply_url_substitutions
-        # would let bytes.replace hit URLs inside <code>, <pre>, comments, and text nodes.
-        soup = BeautifulSoup(page_data, "html.parser", parse_only=SoupStrainer(["img", "a"]))
+        # Parse to find which URLs the page links to or embeds. Do NOT remove this filter:
+        # without it, a URL that only appears as text, such as in <code>, would be replaced
+        # too. A URL found here is still replaced everywhere on the page, including in text.
+        soup = BeautifulSoup(page_data, "html.parser",
+                             parse_only=SoupStrainer(list(_URL_ATTRIBUTES)))
         matched_urls: dict[str, str] = {}
 
         # Anchor-wrapped images: three-branch src resolution + parent href.
@@ -318,11 +332,12 @@ class AssetArchiver:
             if href in url_map:
                 matched_urls[href] = url_map[href]
         # Catch-all for attachments and any anchor-wrapped image hrefs not captured above.
-        # Dict assignment is idempotent for hrefs already seen in the img-parent branch.
-        for anchor in soup.find_all("a", href=True):
-            href = anchor["href"]
-            if href in url_map:
-                matched_urls[href] = url_map[href]
+        # Dict assignment is idempotent for URLs already seen in the image loop.
+        for tag in soup.find_all(list(_URL_ATTRIBUTES)):
+            # Leave out a fragment such as #page=3, so that it stays on the rewritten link.
+            url = tag.get(_URL_ATTRIBUTES[tag.name], "").partition("#")[0]
+            if url in url_map:
+                matched_urls[url] = url_map[url]
         return self._apply_url_substitutions(page_data, matched_urls)
 
     @staticmethod
@@ -333,8 +348,16 @@ class AssetArchiver:
         Paths are percent-encoded, because a link can't contain characters such as
         spaces. Leaves out nodes without a page_url: an empty key would match between
         every byte of the page."""
-        return {node.page_url: quote(node.get_relative_path(page_name))
-                for node in asset_nodes if node.page_url}
+        url_map = {}
+        for node in asset_nodes:
+            if not node.page_url:
+                continue
+            local_path = quote(node.get_relative_path(page_name))
+            url_map[node.page_url] = local_path
+            if isinstance(node, AttachmentNode):
+                # BookStack adds this to embed a file or open it in the browser.
+                url_map[f"{node.page_url}?open=true"] = local_path
+        return url_map
 
     @staticmethod
     def _apply_url_substitutions(page_data: bytes, url_map: dict[str, str]) -> bytes:
