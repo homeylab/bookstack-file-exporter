@@ -110,7 +110,7 @@ class TestPhase4PageArchiverDispatch:  # pylint: disable=too-few-public-methods
             {5: [mock_image_node]} if asset_type == "images" else {}
         )
         mock_asset.get_asset_bytes.return_value = b"img_bytes"
-        mock_asset.update_asset_links_html.return_value = b"<html>rewritten</html>"
+        mock_asset.update_asset_links_html.return_value = (b"<html>rewritten</html>", [])
 
         parent_node = build_node(id=1, name="my-book", slug="my-book")
         page = build_node(id=5, name="test-page", slug="test-page", parent=parent_node)
@@ -413,7 +413,7 @@ class TestRemoteScaledImgSrc:
             http_client,
         )
         node = ImageNode({"id": 1, "uploaded_to": 5, "url": self.CANONICAL_URL})
-        result = archiver.update_asset_links_html(
+        result, _ = archiver.update_asset_links_html(
             "images", "test-page", self.PAGE_HTML.encode(), [node]
         )
 
@@ -474,7 +474,7 @@ class TestBase64ImgSrcSlimming:
             '</a></body></html>'
         ).encode()
 
-        result = archiver.update_asset_links_html(
+        result, _ = archiver.update_asset_links_html(
             "images", "test-page", page_html, [node]
         )
 
@@ -499,7 +499,7 @@ class TestBase64ImgSrcSlimming:
             '</body></html>'
         ).encode()
 
-        result = archiver.update_asset_links_html(
+        result, _ = archiver.update_asset_links_html(
             "images", "test-page", page_html, [node]
         )
 

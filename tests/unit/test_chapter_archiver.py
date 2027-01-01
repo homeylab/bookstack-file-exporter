@@ -300,8 +300,8 @@ class TestChapterCombinedMarkdownRewrite:
         aa.get_asset_nodes.side_effect = lambda kind: {10: [img]} if kind == "images" else {}
         aa.get_asset_bytes.return_value = b"PNGDATA"
         aa.update_asset_links.side_effect = (
-            lambda atype, page_name, data, nodes: data.replace(
-                b"http://x/99", b"images/pg/99.png"))
+            lambda atype, page_name, data, nodes: (data.replace(
+                b"http://x/99", b"images/pg/99.png"), []))
         archiver.asset_archiver = aa
         written = {}
         archiver.write_data = written.__setitem__
@@ -471,7 +471,7 @@ class TestFix4InfoNoticeChapter:
             lambda kind: {10: [img]} if kind == "images" else {}
         )
         archiver.asset_archiver.get_asset_bytes.return_value = b"PNGDATA"
-        archiver.asset_archiver.update_asset_links.side_effect = lambda *a, **kw: a[2]
+        archiver.asset_archiver.update_asset_links.side_effect = lambda *a, **kw: (a[2], [])
         archiver.write_data = lambda *a: None
         archiver._get_node_data = lambda url: b"content"
         with caplog.at_level(logging.INFO,

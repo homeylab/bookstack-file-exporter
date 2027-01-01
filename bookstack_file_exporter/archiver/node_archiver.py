@@ -54,6 +54,13 @@ class ContentFailures:
     # and assets without any document content are not a restorable backup.
     wrote_content: bool = False
 
+    def add_unlinked(self, paths: list[str]) -> None:
+        """Record assets whose links were not rewritten, once across all formats."""
+        for path in paths:
+            entry = f"{path} (link not rewritten)"
+            if entry not in self.assets:
+                self.assets.append(entry)
+
 
 # pylint: disable=too-many-instance-attributes
 class NodeArchiver:
@@ -434,9 +441,11 @@ class NodeArchiver:
                     f"{self._node_output_path(node)}{_FILE_EXTENSION_MAP[fmt]}")
                 continue
             if fmt == "markdown" and self.modify_links:
-                data = self._rewrite_combined_markdown(data, assets_by_page)
+                data, unlinked = self._rewrite_combined_markdown(data, assets_by_page)
+                failures.add_unlinked(unlinked)
             elif fmt == "html" and self.modify_links:
-                data = self._rewrite_combined_html(data, assets_by_page)
+                data, unlinked = self._rewrite_combined_html(data, assets_by_page)
+                failures.add_unlinked(unlinked)
             self._archive_node(node, fmt, data)
             failures.wrote_content = True
         if self.export_meta:
@@ -470,21 +479,29 @@ class NodeArchiver:
                     grouped[asset_type][page_name] = survivors
         return grouped, failed_paths
 
-    def _rewrite_combined(self, data: bytes, assets_by_page: dict, rewriter) -> bytes:
-        """Run the shared guard and double loop, delegating each page to rewriter."""
+    def _rewrite_combined(self, data: bytes, assets_by_page: dict,
+                          rewriter) -> tuple[bytes, list[str]]:
+        """Run the shared guard and double loop, delegating each page to rewriter.
+
+        Returns the document and the archive-relative paths of the assets whose
+        links could not be rewritten."""
+        unlinked: list[str] = []
         if not assets_by_page or self.asset_archiver is None:
-            return data
+            return data, unlinked
         for asset_type, by_page in assets_by_page.items():
             for page_name, assets in by_page.items():
-                data = rewriter(asset_type, page_name, data, assets)
-        return data
+                data, failed = rewriter(asset_type, page_name, data, assets)
+                unlinked.extend(a.get_relative_path(page_name) for a in failed)
+        return data, unlinked
 
-    def _rewrite_combined_markdown(self, data: bytes, assets_by_page: dict) -> bytes:
+    def _rewrite_combined_markdown(self, data: bytes,
+                                   assets_by_page: dict) -> tuple[bytes, list[str]]:
         """Rewrite asset URLs in combined markdown, reusing the per-page rewriter."""
         return self._rewrite_combined(data, assets_by_page,
                                       self.asset_archiver.update_asset_links)
 
-    def _rewrite_combined_html(self, data: bytes, assets_by_page: dict) -> bytes:
+    def _rewrite_combined_html(self, data: bytes,
+                               assets_by_page: dict) -> tuple[bytes, list[str]]:
         """Rewrite asset URLs in combined html, reusing the per-page html rewriter."""
         return self._rewrite_combined(data, assets_by_page,
                                       self.asset_archiver.update_asset_links_html)

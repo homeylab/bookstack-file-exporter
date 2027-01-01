@@ -170,7 +170,7 @@ class TestRewriteOrder:
         rewrite_order = []
         def _track_rewrite(asset_type, page_name, data, assets):
             rewrite_order.append(asset_type)
-            return data
+            return data, []
         archiver.asset_archiver.update_asset_links.side_effect = _track_rewrite
 
         written = {}

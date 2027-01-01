@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from requests.exceptions import ConnectionError as RequestsConnectionError
-from requests.exceptions import ConnectTimeout, InvalidURL, MissingSchema, ReadTimeout
+from requests.exceptions import ConnectTimeout, HTTPError, InvalidURL, MissingSchema, ReadTimeout
 
 from bookstack_file_exporter.archiver.node_archiver import BookArchiver, PageArchiver
 from tests.fixtures.mock_config import make_mock_config
@@ -139,3 +139,88 @@ class TestUnreachableRequest:
         assert "book/page.md" not in files
         assert archiver.failed_node_exports == ["book/page.md"]
         assert not archiver.failed_asset_downloads
+
+
+_IMAGE_DETAIL = f"{_IMAGE_LIST}/11"
+_WIKI_ATTACHMENT = "https://wiki.test.example/attachments"
+
+
+def _linked_client(failing_urls, error):
+    """One image (11) and two attachments (6 and 60) that the page links to."""
+    attachment = {"uploaded_to": 7, "external": False}
+    listings = {
+        _IMAGE_LIST: [{"id": 11, "uploaded_to": 7, "url": _GOOD_IMAGE}],
+        _ATTACHMENT_LIST: [{"id": 6, "name": "six.txt", **attachment},
+                           {"id": 60, "name": "sixty.txt", **attachment}],
+    }
+    details = {_IMAGE_DETAIL: {"content": {"markdown": f"![a]({_GOOD_IMAGE})"}}}
+    for id_ in (6, 60):
+        link = f"{_WIKI_ATTACHMENT}/{id_}"
+        details[f"{_ATTACHMENT_LIST}/{id_}"] = {
+            "content": "bm90ZXM=",
+            "links": {"markdown": f"[a]({link})", "html": f'<a href="{link}">a</a>'}}
+    pages = {
+        _MARKDOWN: f"![i]({_GOOD_IMAGE}) [s]({_WIKI_ATTACHMENT}/6) [t]({_WIKI_ATTACHMENT}/60)",
+        _HTML: f'<a href="{_WIKI_ATTACHMENT}/6">s</a> <a href="{_WIKI_ATTACHMENT}/60">t</a>',
+    }
+    requested = []
+
+    def _get(url):
+        # An attachment's download and its link lookup share one url: only the
+        # second and later requests are lookups.
+        requested.append(url)
+        if url in failing_urls and (url == _IMAGE_DETAIL or requested.count(url) > 1):
+            raise error
+        response = MagicMock(content=pages.get(url, "bytes").encode(), history=[], url=url)
+        response.json.return_value = details.get(url)
+        return response
+
+    client = MagicMock()
+    client.http_get_request.side_effect = _get
+    client.http_get_all.side_effect = listings.__getitem__
+    return client
+
+
+@pytest.fixture(name="export_linked_page")
+def _export_linked_page(tmp_path, build_node):
+    def _export(failing_urls, error):
+        archiver = PageArchiver(
+            str(tmp_path / "bkp"),
+            make_mock_config(export_images=True, export_attachments=True, modify_links=True,
+                             formats=["markdown", "html"]),
+            _linked_client(failing_urls, error))
+        book = build_node(id=1, name="book", slug="book")
+        page = build_node(id=7, name="page", slug="page", parent=book)
+        return archiver, _archive(archiver, {7: page})
+    return _export
+
+
+class TestUnreachableLinkLookup:
+    """modify_links asks BookStack for each asset's links after downloading it."""
+
+    @pytest.mark.parametrize("error", [*_ERRORS, pytest.param(HTTPError("500"), id="http-error")])
+    def test_image_lookup_keeps_page_and_original_link(self, export_linked_page, error):
+        archiver, files = export_linked_page({_IMAGE_DETAIL}, error)
+
+        assert files["book/page.md"].decode() == (
+            f"![i]({_GOOD_IMAGE}) [s](attachments/page/six.txt) [t](attachments/page/sixty.txt)")
+        assert "book/page.html" in files
+        assert "book/images/page/good.png" in files
+        assert archiver.failed_asset_downloads == ["images/page/good.png (link not rewritten)"]
+        assert not archiver.failed_node_exports
+        assert archiver.archive_file.endswith("_partial.tgz")
+
+    def test_attachment_lookup_keeps_original_link_in_every_format(self, export_linked_page):
+        """Link 60 starts with link 6, so rewriting 6 must not change it. The failure
+        happens in both formats but is recorded once."""
+        archiver, files = export_linked_page(
+            {f"{_ATTACHMENT_LIST}/60"}, ReadTimeout("read timed out"))
+
+        assert files["book/page.md"].decode() == (
+            f"![i](images/page/good.png) [s](attachments/page/six.txt) "
+            f"[t]({_WIKI_ATTACHMENT}/60)")
+        assert files["book/page.html"].decode() == (
+            f'<a href="attachments/page/six.txt">s</a> <a href="{_WIKI_ATTACHMENT}/60">t</a>')
+        assert archiver.failed_asset_downloads == [
+            "attachments/page/sixty.txt (link not rewritten)"]
+        assert not archiver.failed_node_exports
