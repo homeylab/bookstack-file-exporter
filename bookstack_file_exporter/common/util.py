@@ -163,9 +163,9 @@ class HttpHelper:
         try:
             response = self._session.get(url, headers=self._session.headers_for(url),
                                          verify=self._verify, timeout=self.http_timeout)
-        except requests.exceptions.RequestException:
-            raise
         except ValueError as e:
+            if isinstance(e, requests.exceptions.RequestException):
+                raise
             # requests lets some bad urls and redirect targets through as a plain
             # ValueError (e.g. host "a..b", port 99999). Callers skip one failed
             # request by catching RequestException, so make these one too.

@@ -395,7 +395,7 @@ class AssetArchiver:
     def update_asset_links(self, asset_type: str, page_name: str, page_data: bytes,
             asset_nodes: list[ImageNode | AttachmentNode]
             ) -> tuple[bytes, list[ImageNode | AttachmentNode]]:
-        """Update markdown links in page data using literal bytes.replace.
+        """Update markdown links in page data using literal URL replacement.
 
         Returns the page and the assets whose links were left unchanged because
         their link lookup failed.
@@ -407,7 +407,7 @@ class AssetArchiver:
     def update_asset_links_html(self, asset_type: str, page_name: str, page_data: bytes,
             asset_nodes: list[ImageNode | AttachmentNode]
             ) -> tuple[bytes, list[ImageNode | AttachmentNode]]:
-        """Update HTML links in page data using bs4 URL discovery + bytes.replace.
+        """Update HTML links in page data using bs4 URL discovery + literal replacement.
 
         Caller must guard on modify_links before invoking this method. Returns the
         same pair as update_asset_links.
@@ -418,8 +418,7 @@ class AssetArchiver:
         # Parse to find which URLs appear in HTML element attributes (img src, a href).
         # Do NOT remove this filter — passing url_map directly to _apply_url_substitutions
         # would let bytes.replace hit URLs inside <code>, <pre>, comments, and text nodes.
-        strainer = SoupStrainer(["img", "a"])
-        soup = BeautifulSoup(page_data, "html.parser", parse_only=strainer)
+        soup = BeautifulSoup(page_data, "html.parser", parse_only=SoupStrainer(["img", "a"]))
         matched_urls: dict[str, str] = {}
 
         # Anchor-wrapped images: three-branch src resolution + parent href.
@@ -499,7 +498,7 @@ class AssetArchiver:
 
     @staticmethod
     def _apply_url_substitutions(page_data: bytes, url_map: dict[str, str]) -> bytes:
-        """Apply literal bytes.replace substitutions for each URL in url_map.
+        """Apply literal substitutions for each URL in url_map.
 
         Replace longest URLs first to avoid prefix-corruption. Attachment URLs
         use sequential IDs (`.../attachments/6`, `.../attachments/60`), so a
