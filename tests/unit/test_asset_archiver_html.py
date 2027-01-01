@@ -71,7 +71,7 @@ class TestAllUrls:
         asset_archiver.http_client.http_get_request.return_value.json.return_value = (
             attachment_api_content
         )
-        url_map = asset_archiver._build_url_map(
+        url_map, _ = asset_archiver._build_url_map(
             "attachments", "my-page", [attachment_node], kind="html"
         )
         assert "" not in url_map
@@ -113,7 +113,7 @@ class TestPhase2HtmlPath:  # pylint: disable=too-few-public-methods
         asset_archiver.http_client.http_get_request.return_value.json.return_value = {}
 
         # Directly exercise _build_url_map so we can assert on its return value.
-        url_map = asset_archiver._build_url_map(
+        url_map, _ = asset_archiver._build_url_map(
             "images", "my-page", [image_node], kind="html"
         )
 
@@ -133,7 +133,7 @@ class TestPhase3HtmlRewrite:
         self, asset_archiver, html_anchor_wrapped_page
     ):
         """update_asset_links_html should return page_data unchanged when asset_nodes is empty."""
-        result = asset_archiver.update_asset_links_html(
+        result, _ = asset_archiver.update_asset_links_html(
             "images", "my-page", html_anchor_wrapped_page, []
         )
         assert result == html_anchor_wrapped_page
@@ -146,7 +146,7 @@ class TestPhase3HtmlRewrite:
             image_api_content
         )
 
-        result = asset_archiver.update_asset_links_html(
+        result, _ = asset_archiver.update_asset_links_html(
             "images", "my-page", html_anchor_wrapped_page, [image_node]
         )
         outer_url = (
@@ -167,7 +167,7 @@ class TestPhase3HtmlRewrite:
             image_api_content
         )
 
-        result = asset_archiver.update_asset_links_html(
+        result, _ = asset_archiver.update_asset_links_html(
             "images", "my-page", html_anchor_wrapped_page, [image_node]
         )
         local_path = image_node.get_relative_path("my-page").encode()
@@ -184,7 +184,7 @@ class TestPhase3HtmlRewrite:
             attachment_api_content
         )
 
-        result = asset_archiver.update_asset_links_html(
+        result, _ = asset_archiver.update_asset_links_html(
             "attachments", "my-page", html_attachment_page, [attachment_node]
         )
         attachment_url = b"https://wiki.example.com/attachments/99"
@@ -201,7 +201,7 @@ class TestPhase3HtmlRewrite:
             attachment_api_content
         )
 
-        result = asset_archiver.update_asset_links_html(
+        result, _ = asset_archiver.update_asset_links_html(
             "attachments", "my-page", html_attachment_page, [attachment_node]
         )
         assert b"https://wiki.example.com/books/my-book" in result

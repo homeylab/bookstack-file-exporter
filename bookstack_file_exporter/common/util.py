@@ -160,8 +160,16 @@ class HttpHelper:
         # session.verify: with no call-level value, REQUESTS_CA_BUNDLE/CURL_CA_BUNDLE
         # would override an explicit verify_ssl: false. self._verify is the resolved
         # value (ca_bundle path if set, else the verify_ssl bool).
-        response = self._session.get(url, headers=self._session.headers_for(url),
-                                     verify=self._verify, timeout=self.http_timeout)
+        try:
+            response = self._session.get(url, headers=self._session.headers_for(url),
+                                         verify=self._verify, timeout=self.http_timeout)
+        except ValueError as e:
+            if isinstance(e, requests.exceptions.RequestException):
+                raise
+            # requests lets some bad urls and redirect targets through as a plain
+            # ValueError (e.g. host "a..b", port 99999). Callers skip one failed
+            # request by catching RequestException, so make these one too.
+            raise requests.exceptions.InvalidURL(f"Invalid URL {url!r}: {e}") from e
         try:
             #raise_for_status() throws an exception on codes 400-599
             response.raise_for_status()

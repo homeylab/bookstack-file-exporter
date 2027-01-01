@@ -39,7 +39,8 @@ preserved so the run can be retried.
 
 Content loss — a page export or asset download that failed after retries — also yields a
 **Partial** run; the notification carries the failure counts, and per-path detail is in the run
-logs. In the extreme case where fetches failed and not a single page/book/chapter export
+logs. With `modify_links`, an asset whose links could not be rewritten counts as a failed asset
+download too, even though its file is in the archive. In the extreme case where fetches failed and not a single page/book/chapter export
 succeeded, no restorable backup exists — even if assets or metadata were written — so the run is
 a hard **Failure** (exit `1`), not Partial.
 

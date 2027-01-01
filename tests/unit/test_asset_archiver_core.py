@@ -43,7 +43,7 @@ class TestPhase0BaselineMd:
             image_api_content
         )
 
-        result = asset_archiver.update_asset_links("images", "my-page", page_data, [image_node])
+        result, _ = asset_archiver.update_asset_links("images", "my-page", page_data, [image_node])
 
         local_path = image_node.get_relative_path("my-page").encode()
         assert local_path in result
@@ -60,7 +60,7 @@ class TestPhase0BaselineMd:
         }
 
         original = b"No image links here."
-        result = asset_archiver.update_asset_links("images", "my-page", original, [image_node])
+        result, _ = asset_archiver.update_asset_links("images", "my-page", original, [image_node])
         assert result == original
 
     def test_update_asset_links_rewrites_only_urls_from_passed_nodes(
@@ -91,7 +91,7 @@ class TestPhase0BaselineMd:
             image_api_content
         )
 
-        result = asset_archiver.update_asset_links(
+        result, _ = asset_archiver.update_asset_links(
             "images", "my-page", page_data, [image_node]
         )
 
@@ -176,7 +176,7 @@ class TestPhase1MdFixes:
         }
         asset_archiver.http_client.http_get_request.return_value.json.return_value = asset_data
 
-        result = asset_archiver.update_asset_links("images", "my-page", page_data, [image_node])
+        result, _ = asset_archiver.update_asset_links("images", "my-page", page_data, [image_node])
         # The URL with ? . + should have been replaced literally (not as regex)
         local_path = image_node.get_relative_path("my-page").encode()
         assert local_path in result
@@ -206,7 +206,7 @@ class TestPhase1MdFixes:
             image_api_content
         )
 
-        result = asset_archiver.update_asset_links("images", "my-page", page_data, [image_node])
+        result, _ = asset_archiver.update_asset_links("images", "my-page", page_data, [image_node])
         local_path = image_node.get_relative_path("my-page").encode()
 
         assert inner_url.encode() not in result
@@ -246,7 +246,8 @@ class TestPhase1MdFixes:
             + b")"
         )
 
-        result = asset_archiver.update_asset_links("images", "test-page", page_data, [image_node])
+        result, _ = asset_archiver.update_asset_links(
+            "images", "test-page", page_data, [image_node])
 
         assert scaled_url.encode() not in result
         assert full_res_url.encode() not in result

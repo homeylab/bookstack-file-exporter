@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 from markdown_it import MarkdownIt
 # pylint: disable=import-error
 from requests import Response
+from requests.exceptions import RequestException
 from bs4 import BeautifulSoup, SoupStrainer
 
 from bookstack_file_exporter.common.util import HttpHelper
@@ -392,25 +393,32 @@ class AssetArchiver:
                 f"attachment 'content' is not valid base64: {exc}") from exc
 
     def update_asset_links(self, asset_type: str, page_name: str, page_data: bytes,
-            asset_nodes: list[ImageNode | AttachmentNode]) -> bytes:
-        """Update markdown links in page data using literal bytes.replace."""
-        url_map = self._build_url_map(asset_type, page_name, asset_nodes, kind="markdown")
-        return self._apply_url_substitutions(page_data, url_map)
+            asset_nodes: list[ImageNode | AttachmentNode]
+            ) -> tuple[bytes, list[ImageNode | AttachmentNode]]:
+        """Update markdown links in page data using literal URL replacement.
+
+        Returns the page and the assets whose links were left unchanged because
+        their link lookup failed.
+        """
+        url_map, failed = self._build_url_map(
+            asset_type, page_name, asset_nodes, kind="markdown")
+        return self._apply_url_substitutions(page_data, url_map), failed
 
     def update_asset_links_html(self, asset_type: str, page_name: str, page_data: bytes,
-            asset_nodes: list[ImageNode | AttachmentNode]) -> bytes:
-        """Update HTML links in page data using bs4 URL discovery + bytes.replace.
+            asset_nodes: list[ImageNode | AttachmentNode]
+            ) -> tuple[bytes, list[ImageNode | AttachmentNode]]:
+        """Update HTML links in page data using bs4 URL discovery + literal replacement.
 
-        Caller must guard on modify_links before invoking this method.
+        Caller must guard on modify_links before invoking this method. Returns the
+        same pair as update_asset_links.
         """
         if not asset_nodes:
-            return page_data
-        url_map = self._build_url_map(asset_type, page_name, asset_nodes, kind="html")
+            return page_data, []
+        url_map, failed = self._build_url_map(asset_type, page_name, asset_nodes, kind="html")
         # Parse to find which URLs appear in HTML element attributes (img src, a href).
         # Do NOT remove this filter — passing url_map directly to _apply_url_substitutions
         # would let bytes.replace hit URLs inside <code>, <pre>, comments, and text nodes.
-        strainer = SoupStrainer(["img", "a"])
-        soup = BeautifulSoup(page_data, "html.parser", parse_only=strainer)
+        soup = BeautifulSoup(page_data, "html.parser", parse_only=SoupStrainer(["img", "a"]))
         matched_urls: dict[str, str] = {}
 
         # Anchor-wrapped images: three-branch src resolution + parent href.
@@ -445,11 +453,12 @@ class AssetArchiver:
             href = anchor["href"]
             if href in url_map:
                 matched_urls[href] = url_map[href]
-        return self._apply_url_substitutions(page_data, matched_urls)
+        return self._apply_url_substitutions(page_data, matched_urls), failed
 
     def _build_url_map(self, asset_type: str, page_name: str,
             asset_nodes: list[ImageNode | AttachmentNode],
-            kind: Literal["markdown", "html"]) -> dict[str, str]:
+            kind: Literal["markdown", "html"]
+            ) -> tuple[dict[str, str], list[ImageNode | AttachmentNode]]:
         """Build a {remote_url: local_relative_path} map for all asset nodes.
 
         For each node we collect every URL variant that could appear in the
@@ -461,8 +470,12 @@ class AssetArchiver:
         For HTML exports, ImageNode.page_url already covers the anchor href
         that BookStack embeds in content.html (the img src is base64 and
         skipped by _get_html_url_strs). Skip the per-asset API call.
+
+        An asset whose API call fails is left out of the map and returned in the
+        second value, so one failed lookup doesn't lose the whole page.
         """
         url_map: dict[str, str] = {}
+        failed: list[ImageNode | AttachmentNode] = []
         for asset_node in asset_nodes:
             # In HTML mode, ImageNode.page_url is the only useful URL —
             # content.html img src is base64 (filtered out) and the outer
@@ -470,15 +483,22 @@ class AssetArchiver:
             if kind == "html" and isinstance(asset_node, ImageNode):
                 asset_data: dict = {}
             else:
-                asset_data = self.get_asset_data(asset_type, asset_node)
+                try:
+                    asset_data = self.get_asset_data(asset_type, asset_node)
+                except RequestException as exc:
+                    log.error("Failed to look up links for asset located at: %s "
+                              "- leaving its links unchanged (%s)",
+                              asset_node.download_url, exc)
+                    failed.append(asset_node)
+                    continue
             local_path = asset_node.get_relative_path(page_name)
             for url in asset_node.all_urls(asset_data, kind):
                 url_map[url] = local_path
-        return url_map
+        return url_map, failed
 
     @staticmethod
     def _apply_url_substitutions(page_data: bytes, url_map: dict[str, str]) -> bytes:
-        """Apply literal bytes.replace substitutions for each URL in url_map.
+        """Apply literal substitutions for each URL in url_map.
 
         Replace longest URLs first to avoid prefix-corruption. Attachment URLs
         use sequential IDs (`.../attachments/6`, `.../attachments/60`), so a
@@ -500,6 +520,10 @@ class AssetArchiver:
         URLs don't exhibit this. `sorted(dict, key=len, reverse=True)`
         iterates the dict's keys in descending length order.
 
+        Sorting can't help when the longer URL isn't in the map, because its asset
+        was skipped. So a URL followed by another digit is never replaced: it is a
+        different asset's URL.
+
         Logs debug when a URL has zero matches in page_data (silent-miss surface).
         """
         for url in sorted(url_map, key=len, reverse=True):
@@ -515,7 +539,10 @@ class AssetArchiver:
             # avoiding a redundant O(n) pass before replace() runs.
             if log.isEnabledFor(logging.DEBUG) and url_bytes not in page_data:
                 log.debug("URL has zero matches in page data (no substitution made): %s", url)
-            page_data = page_data.replace(url_bytes, local_path_bytes)
+            head, *rest = page_data.split(url_bytes)
+            page_data = head + b"".join(
+                (url_bytes if part[:1].isdigit() else local_path_bytes) + part
+                for part in rest)
         return page_data
 
     @staticmethod
