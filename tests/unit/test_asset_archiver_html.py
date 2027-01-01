@@ -1,125 +1,7 @@
 # pylint: disable=missing-class-docstring,missing-function-docstring
 # pylint: disable=redefined-outer-name,protected-access
-"""Unit tests for AssetNode.all_urls, _build_url_map, and update_asset_links_html (Phase 3)."""
+"""Unit tests for update_asset_links_html (Phase 3)."""
 import logging
-
-
-# ---------------------------------------------------------------------------
-# Phase 3 — all_urls extraction
-# ---------------------------------------------------------------------------
-
-class TestAllUrls:
-    """Tests for AssetNode.all_urls() — pure extraction + canonical URL."""
-
-    def test_image_all_urls_html_includes_outer_anchor_href(
-        self, image_node, image_api_content
-    ):
-        """all_urls(kind='html') should include the outer anchor href."""
-        urls = image_node.all_urls(image_api_content, "html")
-        assert (
-            "https://wiki.example.com/uploads/images/gallery/2024-01/screenshot.png"
-            in urls
-        )
-
-    def test_image_all_urls_html_skips_base64_src(
-        self, image_node, image_api_content
-    ):
-        """all_urls(kind='html') should NOT include data: URLs."""
-        urls = image_node.all_urls(image_api_content, "html")
-        assert not any(u.startswith("data:") for u in urls)
-
-    def test_attachment_all_urls_html_extracts_href(
-        self, attachment_node, attachment_api_content
-    ):
-        """all_urls(kind='html') on attachment should return the attachment href."""
-        urls = attachment_node.all_urls(attachment_api_content, "html")
-        assert "https://wiki.example.com/attachments/99" in urls
-
-    def test_all_urls_always_includes_canonical_node_url(
-        self, image_node, image_api_content
-    ):
-        """all_urls should include the full-res page URL even when content API omits it."""
-        urls = image_node.all_urls(image_api_content, "html")
-        assert (
-            "https://wiki.example.com/uploads/images/gallery/2024-01/screenshot.png"
-            in urls
-        )
-
-    def test_all_urls_markdown_returns_extracted_urls(
-        self, image_node, image_api_content
-    ):
-        """all_urls(kind='markdown') should return URLs extracted from markdown content."""
-        urls = image_node.all_urls(image_api_content, "markdown")
-        assert (
-            "https://wiki.example.com/uploads/images/gallery/2024-01/"
-            "scaled-1680-/screenshot.png"
-        ) in urls
-
-    def test_all_urls_returns_only_canonical_when_no_content(
-        self, image_node
-    ):
-        """all_urls should return only the full-res URL when asset_data has no content key."""
-        urls = image_node.all_urls({}, "html")
-        assert urls == [
-            "https://wiki.example.com/uploads/images/gallery/2024-01/screenshot.png"
-        ]
-
-    def test_attachment_all_urls_empty_page_url_filtered_by_build_url_map(
-        self, asset_archiver, attachment_node, attachment_api_content
-    ):
-        """AttachmentNode.page_url is '' — _build_url_map must not add it to the map."""
-        asset_archiver.http_client.http_get_request.return_value.json.return_value = (
-            attachment_api_content
-        )
-        url_map, _ = asset_archiver._build_url_map(
-            "attachments", "my-page", [attachment_node], kind="html"
-        )
-        assert "" not in url_map
-        # Positive: the public attachment URL from links.html IS in the map
-        assert "https://wiki.example.com/attachments/99" in url_map
-
-    def test_attachment_all_urls_filters_empty_page_url_at_source(
-        self, attachment_node, attachment_api_content
-    ):
-        """all_urls on AttachmentNode must not return '' — filtering happens inside all_urls."""
-        urls = attachment_node.all_urls(attachment_api_content, "html")
-        assert "" not in urls
-        assert "https://wiki.example.com/attachments/99" in urls
-
-    def test_attachment_all_urls_markdown_returns_extracted_url(
-        self, attachment_node, attachment_api_content
-    ):
-        """all_urls(kind='markdown') on attachment should return the markdown href."""
-        urls = attachment_node.all_urls(attachment_api_content, "markdown")
-        assert "https://wiki.example.com/attachments/99" in urls
-
-
-class TestPhase2HtmlPath:  # pylint: disable=too-few-public-methods
-    """Tests for _build_url_map behaviour in HTML mode — test scaffolding stub."""
-
-    def test_build_url_map_skips_api_call_for_image_nodes_in_html_mode(
-        self, asset_archiver, image_node
-    ):
-        """ImageNode.page_url is known from listing data — no per-asset API call needed for
-        HTML mode.
-
-        Asserts both:
-          (a) http_get_request was not called (no redundant API roundtrip), and
-          (b) url_map content is exactly {page_url: local_path} — locks the contract
-              that page_url is the only URL contributed for ImageNode in HTML mode.
-        """
-        # Stub json() so the current (unfixed) code runs cleanly and the assertion
-        # isolates the "no HTTP call" contract rather than failing on MagicMock parsing.
-        asset_archiver.http_client.http_get_request.return_value.json.return_value = {}
-
-        # Directly exercise _build_url_map so we can assert on its return value.
-        url_map, _ = asset_archiver._build_url_map(
-            "images", "my-page", [image_node], kind="html"
-        )
-
-        asset_archiver.http_client.http_get_request.assert_not_called()
-        local_path = image_node.get_relative_path("my-page")
-        assert url_map == {image_node.page_url: local_path}
 
 
 # ---------------------------------------------------------------------------
@@ -133,21 +15,17 @@ class TestPhase3HtmlRewrite:
         self, asset_archiver, html_anchor_wrapped_page
     ):
         """update_asset_links_html should return page_data unchanged when asset_nodes is empty."""
-        result, _ = asset_archiver.update_asset_links_html(
-            "images", "my-page", html_anchor_wrapped_page, []
+        result = asset_archiver.update_asset_links_html(
+            "my-page", html_anchor_wrapped_page, []
         )
         assert result == html_anchor_wrapped_page
 
     def test_update_asset_links_html_rewrites_anchor_href(
-        self, asset_archiver, image_node, image_api_content, html_anchor_wrapped_page
+        self, asset_archiver, image_node, html_anchor_wrapped_page
     ):
         """update_asset_links_html should rewrite outer anchor href to local path."""
-        asset_archiver.http_client.http_get_request.return_value.json.return_value = (
-            image_api_content
-        )
-
-        result, _ = asset_archiver.update_asset_links_html(
-            "images", "my-page", html_anchor_wrapped_page, [image_node]
+        result = asset_archiver.update_asset_links_html(
+            "my-page", html_anchor_wrapped_page, [image_node]
         )
         outer_url = (
             b"https://wiki.example.com/uploads/images/gallery/2024-01/screenshot.png"
@@ -158,17 +36,13 @@ class TestPhase3HtmlRewrite:
         assert local_path in result
 
     def test_update_asset_links_html_rewrites_wrapped_base64_src(
-        self, asset_archiver, image_node, image_api_content, html_anchor_wrapped_page
+        self, asset_archiver, image_node, html_anchor_wrapped_page
     ):
         """update_asset_links_html must slim wrapped base64 src to the anchor's local path
         (Phase 2). The fixture uses <a href=canonical><img src=data:...> where canonical
         is the image_node's page_url, so the blob is replaced by images/my-page/screenshot.png."""
-        asset_archiver.http_client.http_get_request.return_value.json.return_value = (
-            image_api_content
-        )
-
-        result, _ = asset_archiver.update_asset_links_html(
-            "images", "my-page", html_anchor_wrapped_page, [image_node]
+        result = asset_archiver.update_asset_links_html(
+            "my-page", html_anchor_wrapped_page, [image_node]
         )
         local_path = image_node.get_relative_path("my-page").encode()
         assert b"data:image/png;base64," not in result, (
@@ -180,12 +54,10 @@ class TestPhase3HtmlRewrite:
         self, asset_archiver, attachment_node, attachment_api_content, html_attachment_page
     ):
         """update_asset_links_html should rewrite attachment <a href> to local path."""
-        asset_archiver.http_client.http_get_request.return_value.json.return_value = (
-            attachment_api_content
-        )
+        attachment_node.set_page_url(attachment_api_content)
 
-        result, _ = asset_archiver.update_asset_links_html(
-            "attachments", "my-page", html_attachment_page, [attachment_node]
+        result = asset_archiver.update_asset_links_html(
+            "my-page", html_attachment_page, [attachment_node]
         )
         attachment_url = b"https://wiki.example.com/attachments/99"
         local_path = attachment_node.get_relative_path("my-page").encode()
@@ -197,12 +69,10 @@ class TestPhase3HtmlRewrite:
         self, asset_archiver, attachment_node, attachment_api_content, html_attachment_page
     ):
         """update_asset_links_html must not rewrite anchors that are not asset URLs."""
-        asset_archiver.http_client.http_get_request.return_value.json.return_value = (
-            attachment_api_content
-        )
+        attachment_node.set_page_url(attachment_api_content)
 
-        result, _ = asset_archiver.update_asset_links_html(
-            "attachments", "my-page", html_attachment_page, [attachment_node]
+        result = asset_archiver.update_asset_links_html(
+            "my-page", html_attachment_page, [attachment_node]
         )
         assert b"https://wiki.example.com/books/my-book" in result
 

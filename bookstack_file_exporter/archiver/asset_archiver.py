@@ -4,19 +4,13 @@ import logging
 import re
 import base64
 import binascii
-from typing import Literal
 from urllib.parse import urlparse
 
-from markdown_it import MarkdownIt
 # pylint: disable=import-error
 from requests import Response
-from requests.exceptions import RequestException
 from bs4 import BeautifulSoup, SoupStrainer
 
 from bookstack_file_exporter.common.util import HttpHelper
-
-# Module-level singleton avoids reconstructing the parser on every call.
-_md = MarkdownIt()
 
 log = logging.getLogger(__name__)
 
@@ -24,7 +18,8 @@ _IMAGE_DIR_NAME = "images"
 _ATTACHMENT_DIR_NAME = "attachments"
 
 # Matches BookStack's scaled-thumbnail path segment, e.g. /scaled-1680-/ or /scaled-300-/.
-# Used to strip the scaled variant back to the canonical URL for url_map lookup.
+# HTML rewriting strips it to look up the full-size URL; markdown rewriting uses it to
+# find the scaled copies of an image.
 _SCALED_RE = re.compile(r'/scaled-\d+-/')
 
 
@@ -40,7 +35,7 @@ class AssetDecodeError(Exception):
     """
 
 
-class AssetNode:
+class AssetNode:  # pylint: disable=too-few-public-methods  # holds data
     """
     Base class for other asset nodes. This class should not be used directly.
 
@@ -62,151 +57,8 @@ class AssetNode:
         """image path local to page directory"""
         return f"{self._relative_path_prefix}/{page_name}/{self.name}"
 
-    def all_urls(
-            self, asset_data: dict[str, int | str | bool | dict],
-            kind: Literal["markdown", "html"]) -> list[str]:
-        """All URLs for this asset that may appear in an exported page.
 
-        Canonical page_url always included — the per-asset content API
-        may omit it (e.g. anchor href wrapping a scaled img src).
-        Empty strings are filtered out (AttachmentNode.page_url is '').
-        """
-        extracted = (
-            self._get_md_url_strs(asset_data)
-            if kind == "markdown"
-            else self._get_html_url_strs(asset_data)
-        )
-        # Build the full set of URLs that could appear in the exported page so
-        # _build_url_map can map every variant to the same local path.
-        #
-        # Why append page_url:
-        #   BookStack's per-asset content API can omit the canonical (full-res)
-        #   URL — only the variants it embeds in content.markdown/content.html
-        #   show up in `extracted`. Examples:
-        #
-        #     ImageNode (markdown): "[![alt](.../scaled-1680-/foo.png)](.../foo.png)"
-        #       extracted = [".../foo.png", ".../scaled-1680-/foo.png"]
-        #                    ^^^^^^^^^^^^^   ^^^^^^^^^^^^^^^^^^^^^^^^^
-        #                    link_open href  inner image src
-        #       page_url  =  ".../foo.png"
-        #
-        #     ImageNode (html): '<a href=".../foo.png"><img src="data:image/png;base64,..."></a>'
-        #       extracted = [".../foo.png"]      # base64 src skipped by _get_html_url_strs
-        #       page_url  =  ".../foo.png"
-        #
-        #     AttachmentNode (markdown): "[file.dat](.../attachments/6)"
-        #       extracted = [".../attachments/6"]
-        #       page_url  =  ""                  # attachments have no "view" URL
-        #
-        #   If page_url were missing, an exported page that contained ONLY the
-        #   full-res URL (e.g. simple `![alt](full)` markdown without anchor
-        #   wrap) would have nothing to match against and never get rewritten.
-        #
-        #   `*extracted` unpacks the list — [*extracted, page_url] builds a
-        #   new list with page_url tacked on the end.
-        #   Example: extracted=[1, 2] -> [*extracted, page_url] -> [1, 2, page_url]
-        #
-        # Why dedup:
-        #   ImageNode.page_url IS the full-res URL, which `extracted` already
-        #   contains for any anchor-wrapped markdown image. So the combined
-        #   list typically has the full-res URL twice:
-        #
-        #     [*extracted, page_url]
-        #       = [".../foo.png", ".../scaled-1680-/foo.png", ".../foo.png"]
-        #          ^^^^^^^^^^^^^                              ^^^^^^^^^^^^^
-        #          from extracted (link href)                 appended page_url (duplicate)
-        #
-        #   Dedup collapses it to one entry per URL:
-        #     [".../foo.png", ".../scaled-1680-/foo.png"]
-        #
-        #   Functionally harmless to leave duplicates (every URL maps to the
-        #   same local_path, so _build_url_map just overwrites the slot), but
-        #   dedup keeps url_map clean and debug logs readable.
-        #
-        # Why dict.fromkeys instead of set():
-        #   set() iteration order is implementation-defined and not stable
-        #   across runs — log lines and any failure traces would shuffle.
-        #   dict.fromkeys creates a dict using each URL as a key (value=None)
-        #   and preserves insertion order, so output is deterministic.
-        #
-        # Why filter empties (the trailing `if u`):
-        #   AttachmentNode.page_url is "" by design (no canonical view URL).
-        #   An empty key here would land in url_map and trigger
-        #   bytes.replace(b"", b"attachments/page/file.dat") downstream, which
-        #   inserts the replacement BETWEEN EVERY BYTE of the page and
-        #   destroys it.
-        return [u for u in dict.fromkeys([*extracted, self.page_url]) if u]
-
-    @staticmethod
-    def _walk_md_urls(md_str: str) -> list[str]:
-        """Walk markdown-it-py tokens and return all image src and link href values.
-
-        Uses markdown-it-py for spec-compliant parsing — handles URLs with
-        parentheses and alt-text containing parens without regex brittleness.
-
-        Token shapes:
-          `image` = single self-contained token for a markdown image.
-            markdown: ![alt](URL)
-            tokens:   image(src=URL, alt=alt)
-
-          `link_open` = opening half of a link pair; text and link_close follow.
-          We only need the opener's href; link_close has no attrs.
-            markdown: [text](URL)
-            tokens:   link_open(href=URL), text("text"), link_close
-
-          For BookStack's anchor-wrapped image (click-to-zoom) shape, both
-          branches fire on the same construct:
-            markdown: [![alt](inner)](outer)
-            tokens:   link_open(href=outer), image(src=inner), link_close
-            result:   [outer, inner]
-
-          Attachments don't normally render as images, but links.markdown is
-          user-controllable so the image branch is handled defensively.
-        """
-        if not md_str:
-            return []
-        urls = []
-        for block_token in _md.parse(md_str):
-            for token in (block_token.children or []):
-                if token.type == 'image':
-                    urls.append(token.attrs['src'])
-                elif token.type == 'link_open':
-                    urls.append(token.attrs['href'])
-        return urls
-
-    @staticmethod
-    def _get_md_url_strs(asset_data: dict[str, int | str]) -> list[str]:
-        """Extract image src and link href values from content.markdown.
-        Uses markdown-it-py for spec-compliant parsing — handles URLs with
-        parentheses and alt-text containing parens without regex brittleness."""
-        md_str = ""
-        if 'content' in asset_data and 'markdown' in asset_data.get('content', {}):
-            md_str = asset_data['content']['markdown']
-        return AssetNode._walk_md_urls(md_str)
-
-    @staticmethod
-    def _get_html_url_strs(asset_data: dict[str, int | str]) -> list[str]:
-        """Extract URLs from content.html using bs4. Skips data: URIs."""
-        html_str = ""
-        if 'content' in asset_data and 'html' in asset_data['content']:
-            html_str = asset_data['content']['html']
-        if not html_str:
-            return []
-        strainer = SoupStrainer(["img", "a"])
-        soup = BeautifulSoup(html_str, "html.parser", parse_only=strainer)
-        urls: list[str] = []
-        # collect outer anchor href first (click-to-zoom target)
-        for anchor in soup.find_all("a", href=True):
-            urls.append(anchor["href"])
-        # collect img src only if not base64
-        for img in soup.find_all("img", src=True):
-            src = img["src"]
-            if not src.startswith("data:"):
-                urls.append(src)
-        return urls
-
-
-class ImageNode(AssetNode):
+class ImageNode(AssetNode):  # pylint: disable=too-few-public-methods  # holds data
     """
     ImageNode handles image meta data and markdown url replacement.
 
@@ -224,6 +76,7 @@ class ImageNode(AssetNode):
         log.debug("Image node has generated url: %s", self.download_url)
         self._relative_path_prefix = f"{_IMAGE_DIR_NAME}"
 
+
 class AttachmentNode(AssetNode):
     """
     AttachmentNode handles attachment meta data and markdown url replacement.
@@ -239,30 +92,20 @@ class AttachmentNode(AssetNode):
                  base_url: str):
         super().__init__(meta_data)
         self.download_url: str = f"{base_url}/{self.id_}"
-        self.page_url: str = ""
+        self.page_url: str = ""  # known after the download, see set_page_url
         self.name = meta_data['name']
         log.debug("Attachment node has generated url: %s", self.download_url)
         self._relative_path_prefix = f"{_ATTACHMENT_DIR_NAME}"
 
-    @staticmethod
-    def _get_md_url_strs(asset_data: dict[str, int | str | dict]) -> list[str]:
-        """Extract link href from links.markdown using markdown-it-py."""
-        md_str = ""
-        if 'links' in asset_data and 'markdown' in asset_data.get('links', {}):
-            md_str = asset_data['links']['markdown']
-        return AssetNode._walk_md_urls(md_str)
+    def set_page_url(self, asset_data: dict) -> None:
+        """Take the link that pages use from a download response's links.html.
 
-    @staticmethod
-    def _get_html_url_strs(asset_data: dict[str, int | str | dict]) -> list[str]:
-        """Extract href URL from links.html for attachments."""
-        html_str = ""
-        if 'links' in asset_data and 'html' in asset_data['links']:
-            html_str = asset_data['links']['html']
-        if not html_str:
-            return []
-        strainer = SoupStrainer("a")
-        soup = BeautifulSoup(html_str, "html.parser", parse_only=strainer)
-        return [a["href"] for a in soup.find_all("a", href=True)]
+        The listing doesn't include it. Don't build it from base_url: BookStack uses
+        its own APP_URL, which can differ from the configured host.
+        """
+        html_str = (asset_data.get('links') or {}).get('html') or ""
+        link = BeautifulSoup(html_str, "html.parser").find("a", href=True)
+        self.page_url = link["href"] if link else ""
 
 
 class AssetArchiver:
@@ -289,28 +132,20 @@ class AssetArchiver:
         asset_json = self.http_client.http_get_all(self.api_urls[asset_type])
         return self._asset_map[asset_type](asset_json)
 
-    def get_asset_data(self, asset_type: str,
-            meta_data: AttachmentNode | ImageNode) -> dict[str, str | bool | int | dict]:
-        """Get asset data based on type"""
-        data_url = f"{self.api_urls[asset_type]}/{meta_data.id_}"
-        asset_data_response: Response = self.http_client.http_get_request(
-            data_url)
-        return asset_data_response.json()
-
     def get_asset_bytes(self, asset_type: str,
             node: ImageNode | AttachmentNode) -> bytes:
         """Get raw asset bytes for one node.
 
         Images are fetched via their public /uploads/... URL first, falling back
         to the authenticated image-data API only on a login/HTML response (see
-        _get_image_bytes); attachments use their base64-JSON API route.
+        _get_image_bytes); attachments use their base64-JSON API route, which also
+        gives the node its page_url.
         """
         match asset_type:
             case "images":
                 return self._get_image_bytes(node)
             case "attachments":
-                response = self.http_client.http_get_request(node.download_url)
-                return self._decode_attachment_response(response)
+                return self._get_attachment_bytes(node)
             case _:
                 raise ValueError(f"unsupported asset type: {asset_type}")
 
@@ -369,8 +204,16 @@ class AssetArchiver:
                 "image request was redirected to a login page, not image bytes")
         return content
 
+    def _get_attachment_bytes(self, node: AttachmentNode) -> bytes:
+        """Download an attachment. The response holds the whole file, so keep its link
+        here instead of requesting it again when links are rewritten."""
+        payload, content = self._decode_attachment_response(
+            self.http_client.http_get_request(node.download_url))
+        node.set_page_url(payload)
+        return content
+
     @staticmethod
-    def _decode_attachment_response(response: Response) -> bytes:
+    def _decode_attachment_response(response: Response) -> tuple[dict, bytes]:
         """Validate-then-decode the attachment payload ({'content': <base64 str>}).
 
         requests raises a ValueError subclass on a non-JSON body; b64decode
@@ -387,34 +230,32 @@ class AssetArchiver:
             raise AssetDecodeError(
                 "attachment response has no base64 string 'content' field")
         try:
-            return base64.b64decode(content.encode())
+            return payload, base64.b64decode(content.encode())
         except binascii.Error as exc:
             raise AssetDecodeError(
                 f"attachment 'content' is not valid base64: {exc}") from exc
 
-    def update_asset_links(self, asset_type: str, page_name: str, page_data: bytes,
-            asset_nodes: list[ImageNode | AttachmentNode]
-            ) -> tuple[bytes, list[ImageNode | AttachmentNode]]:
-        """Update markdown links in page data using literal URL replacement.
+    def update_asset_links(self, page_name: str, page_data: bytes,
+            asset_nodes: list[ImageNode | AttachmentNode]) -> bytes:
+        """Update markdown links in page data using literal URL replacement."""
+        url_map = self._build_url_map(page_name, asset_nodes)
+        # Pages usually show a scaled copy of an image, so map those URLs as well.
+        for url, local_path in list(url_map.items()):
+            directory, _, file_name = url.rpartition("/")
+            scaled = f"{re.escape(directory)}{_SCALED_RE.pattern}{re.escape(file_name)}"
+            for match in re.findall(scaled.encode(), page_data):
+                url_map[match.decode()] = local_path
+        return self._apply_url_substitutions(page_data, url_map)
 
-        Returns the page and the assets whose links were left unchanged because
-        their link lookup failed.
-        """
-        url_map, failed = self._build_url_map(
-            asset_type, page_name, asset_nodes, kind="markdown")
-        return self._apply_url_substitutions(page_data, url_map), failed
-
-    def update_asset_links_html(self, asset_type: str, page_name: str, page_data: bytes,
-            asset_nodes: list[ImageNode | AttachmentNode]
-            ) -> tuple[bytes, list[ImageNode | AttachmentNode]]:
+    def update_asset_links_html(self, page_name: str, page_data: bytes,
+            asset_nodes: list[ImageNode | AttachmentNode]) -> bytes:
         """Update HTML links in page data using bs4 URL discovery + literal replacement.
 
-        Caller must guard on modify_links before invoking this method. Returns the
-        same pair as update_asset_links.
+        Caller must guard on modify_links before invoking this method.
         """
         if not asset_nodes:
-            return page_data, []
-        url_map, failed = self._build_url_map(asset_type, page_name, asset_nodes, kind="html")
+            return page_data
+        url_map = self._build_url_map(page_name, asset_nodes)
         # Parse to find which URLs appear in HTML element attributes (img src, a href).
         # Do NOT remove this filter — passing url_map directly to _apply_url_substitutions
         # would let bytes.replace hit URLs inside <code>, <pre>, comments, and text nodes.
@@ -453,48 +294,17 @@ class AssetArchiver:
             href = anchor["href"]
             if href in url_map:
                 matched_urls[href] = url_map[href]
-        return self._apply_url_substitutions(page_data, matched_urls), failed
+        return self._apply_url_substitutions(page_data, matched_urls)
 
-    def _build_url_map(self, asset_type: str, page_name: str,
-            asset_nodes: list[ImageNode | AttachmentNode],
-            kind: Literal["markdown", "html"]
-            ) -> tuple[dict[str, str], list[ImageNode | AttachmentNode]]:
+    @staticmethod
+    def _build_url_map(page_name: str,
+            asset_nodes: list[ImageNode | AttachmentNode]) -> dict[str, str]:
         """Build a {remote_url: local_relative_path} map for all asset nodes.
 
-        For each node we collect every URL variant that could appear in the
-        exported page (the per-asset API content URL, e.g. scaled image src,
-        plus the canonical listing URL) and map each to the same local path.
-        Callers then run literal bytes.replace of every key against the page
-        body to rewrite remote links to local relative paths.
-
-        For HTML exports, ImageNode.page_url already covers the anchor href
-        that BookStack embeds in content.html (the img src is base64 and
-        skipped by _get_html_url_strs). Skip the per-asset API call.
-
-        An asset whose API call fails is left out of the map and returned in the
-        second value, so one failed lookup doesn't lose the whole page.
-        """
-        url_map: dict[str, str] = {}
-        failed: list[ImageNode | AttachmentNode] = []
-        for asset_node in asset_nodes:
-            # In HTML mode, ImageNode.page_url is the only useful URL —
-            # content.html img src is base64 (filtered out) and the outer
-            # anchor href equals page_url. Skip the redundant API call.
-            if kind == "html" and isinstance(asset_node, ImageNode):
-                asset_data: dict = {}
-            else:
-                try:
-                    asset_data = self.get_asset_data(asset_type, asset_node)
-                except RequestException as exc:
-                    log.error("Failed to look up links for asset located at: %s "
-                              "- leaving its links unchanged (%s)",
-                              asset_node.download_url, exc)
-                    failed.append(asset_node)
-                    continue
-            local_path = asset_node.get_relative_path(page_name)
-            for url in asset_node.all_urls(asset_data, kind):
-                url_map[url] = local_path
-        return url_map, failed
+        Leaves out nodes without a page_url: an empty key would match between every
+        byte of the page."""
+        return {node.page_url: node.get_relative_path(page_name)
+                for node in asset_nodes if node.page_url}
 
     @staticmethod
     def _apply_url_substitutions(page_data: bytes, url_map: dict[str, str]) -> bytes:

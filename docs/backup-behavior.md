@@ -162,7 +162,6 @@ The configuration item, `assets.modify_links`, can be set to `true` to rewrite i
 
 - **Eligible formats**: `markdown` and `html` only. PDF, plaintext, and zip are not eligible for link rewriting.
 - **Scope**: rewrites image `src` attributes and their outer anchor `href` wrappers; rewrites attachment `<a href>` links. Does **not** rewrite inter-page, inter-book, inter-chapter, or inter-shelf links (deferred to a future issue).
-- **Failed lookups**: the exporter asks BookStack for the links of each image and attachment it rewrites. If that request fails, the page is still exported with those links unchanged, and the run reports `PARTIAL`.
 - **Removed key**: the legacy `modify_markdown` key was removed in v3.0.0. Rename it to `modify_links` in your configuration.
 
 ### Markdown example

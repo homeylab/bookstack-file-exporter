@@ -85,12 +85,6 @@ def books_list_paginated():
 
 
 @pytest.fixture
-def image_api_content():
-    """image gallery API response for screenshot.png"""
-    return _load_fixture("api_image_content.json")
-
-
-@pytest.fixture
 def attachment_api_content():
     """attachment API response for project-spec.pdf"""
     return _load_fixture("api_attachment_content.json")

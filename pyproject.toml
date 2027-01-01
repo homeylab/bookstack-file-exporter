@@ -22,7 +22,6 @@ dependencies = [
     "requests>=2.34.2",
     "boto3>=1.40.0",
     "apprise>=1.10.0",
-    "markdown-it-py>=4.2.0",
     "croniter>=6.2.0",
 ]
 

@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from requests.exceptions import ConnectionError as RequestsConnectionError
-from requests.exceptions import ConnectTimeout, HTTPError, InvalidURL, MissingSchema, ReadTimeout
+from requests.exceptions import ConnectTimeout, InvalidURL, MissingSchema, ReadTimeout
 
 from bookstack_file_exporter.archiver.node_archiver import BookArchiver, PageArchiver
 from tests.fixtures.mock_config import make_mock_config
@@ -141,11 +141,11 @@ class TestUnreachableRequest:
         assert not archiver.failed_asset_downloads
 
 
-_IMAGE_DETAIL = f"{_IMAGE_LIST}/11"
 _WIKI_ATTACHMENT = "https://wiki.test.example/attachments"
+_SCALED_IMAGE = "https://wiki.test.example/uploads/scaled-1680-/good.png"
 
 
-def _linked_client(failing_urls, error):
+def _linked_client():
     """One image (11) and two attachments (6 and 60) that the page links to."""
     attachment = {"uploaded_to": 7, "external": False}
     listings = {
@@ -153,26 +153,21 @@ def _linked_client(failing_urls, error):
         _ATTACHMENT_LIST: [{"id": 6, "name": "six.txt", **attachment},
                            {"id": 60, "name": "sixty.txt", **attachment}],
     }
-    details = {_IMAGE_DETAIL: {"content": {"markdown": f"![a]({_GOOD_IMAGE})"}}}
+    downloads = {}
     for id_ in (6, 60):
         link = f"{_WIKI_ATTACHMENT}/{id_}"
-        details[f"{_ATTACHMENT_LIST}/{id_}"] = {
+        downloads[f"{_ATTACHMENT_LIST}/{id_}"] = {
             "content": "bm90ZXM=",
             "links": {"markdown": f"[a]({link})", "html": f'<a href="{link}">a</a>'}}
     pages = {
-        _MARKDOWN: f"![i]({_GOOD_IMAGE}) [s]({_WIKI_ATTACHMENT}/6) [t]({_WIKI_ATTACHMENT}/60)",
+        _MARKDOWN: f"[![i]({_SCALED_IMAGE})]({_GOOD_IMAGE}) "
+                   f"[s]({_WIKI_ATTACHMENT}/6) [t]({_WIKI_ATTACHMENT}/60)",
         _HTML: f'<a href="{_WIKI_ATTACHMENT}/6">s</a> <a href="{_WIKI_ATTACHMENT}/60">t</a>',
     }
-    requested = []
 
     def _get(url):
-        # An attachment's download and its link lookup share one url: only the
-        # second and later requests are lookups.
-        requested.append(url)
-        if url in failing_urls and (url == _IMAGE_DETAIL or requested.count(url) > 1):
-            raise error
         response = MagicMock(content=pages.get(url, "bytes").encode(), history=[], url=url)
-        response.json.return_value = details.get(url)
+        response.json.return_value = downloads.get(url, {})
         return response
 
     client = MagicMock()
@@ -181,56 +176,12 @@ def _linked_client(failing_urls, error):
     return client
 
 
-@pytest.fixture(name="export_linked_page")
-def _export_linked_page(tmp_path, build_node):
-    def _export(failing_urls, error):
-        archiver = PageArchiver(
-            str(tmp_path / "bkp"),
-            make_mock_config(export_images=True, export_attachments=True, modify_links=True,
-                             formats=["markdown", "html"]),
-            _linked_client(failing_urls, error))
-        book = build_node(id=1, name="book", slug="book")
-        page = build_node(id=7, name="page", slug="page", parent=book)
-        return archiver, _archive(archiver, {7: page})
-    return _export
-
-
-class TestUnreachableLinkLookup:
-    """modify_links asks BookStack for each asset's links after downloading it."""
-
-    @pytest.mark.parametrize("error", [*_ERRORS, pytest.param(HTTPError("500"), id="http-error")])
-    def test_image_lookup_keeps_page_and_original_link(self, export_linked_page, error):
-        archiver, files = export_linked_page({_IMAGE_DETAIL}, error)
-
-        assert files["book/page.md"].decode() == (
-            f"![i]({_GOOD_IMAGE}) [s](attachments/page/six.txt) [t](attachments/page/sixty.txt)")
-        assert "book/page.html" in files
-        assert "book/images/page/good.png" in files
-        assert archiver.failed_asset_downloads == ["images/page/good.png (link not rewritten)"]
-        assert not archiver.failed_node_exports
-        assert archiver.archive_file.endswith("_partial.tgz")
-
-    def test_attachment_lookup_keeps_original_link_in_every_format(self, export_linked_page):
-        """Link 60 starts with link 6, so rewriting 6 must not change it. The failure
-        happens in both formats but is recorded once."""
-        archiver, files = export_linked_page(
-            {f"{_ATTACHMENT_LIST}/60"}, ReadTimeout("read timed out"))
-
-        assert files["book/page.md"].decode() == (
-            f"![i](images/page/good.png) [s](attachments/page/six.txt) "
-            f"[t]({_WIKI_ATTACHMENT}/60)")
-        assert files["book/page.html"].decode() == (
-            f'<a href="attachments/page/six.txt">s</a> <a href="{_WIKI_ATTACHMENT}/60">t</a>')
-        assert archiver.failed_asset_downloads == [
-            "attachments/page/sixty.txt (link not rewritten)"]
-        assert not archiver.failed_node_exports
-
-
 def _export_failing_request(archive_dir, build_node, fail_at=None):
     """Export one page, failing request number fail_at.
 
-    Returns the requested urls in order and the files in the archive."""
-    client = _linked_client(set(), None)
+    Returns the requested urls in order, the files in the archive and the
+    recorded asset failures."""
+    client = _linked_client()
     requested = []
 
     def _count(real_request):
@@ -252,7 +203,38 @@ def _export_failing_request(archive_dir, build_node, fail_at=None):
     book = build_node(id=1, name="book", slug="book")
     page = build_node(id=7, name="page", slug="page", parent=book)
     files = _archive(archiver, {7: page})
-    return requested, files
+    return requested, files, archiver.failed_asset_downloads
+
+
+def test_modify_links_requests_each_asset_once(tmp_path, build_node):
+    """Rewriting links in two formats needs nothing beyond the normal downloads."""
+    urls, files, failed = _export_failing_request(tmp_path, build_node)
+
+    assert sorted(urls) == sorted([
+        _IMAGE_LIST, _ATTACHMENT_LIST, _GOOD_IMAGE,
+        f"{_ATTACHMENT_LIST}/6", f"{_ATTACHMENT_LIST}/60", _MARKDOWN, _HTML])
+    assert files["book/page.md"].decode() == (
+        "[![i](images/page/good.png)](images/page/good.png) "
+        "[s](attachments/page/six.txt) [t](attachments/page/sixty.txt)")
+    assert files["book/page.html"].decode() == (
+        '<a href="attachments/page/six.txt">s</a> <a href="attachments/page/sixty.txt">t</a>')
+    assert not failed
+
+
+def test_failed_attachment_keeps_its_original_link(tmp_path, build_node):
+    """Link 60 starts with link 6, so rewriting 6 must not change it."""
+    clean, broken = tmp_path / "clean", tmp_path / "broken"
+    clean.mkdir()
+    broken.mkdir()
+    urls, _, _ = _export_failing_request(clean, build_node)
+    _, files, failed = _export_failing_request(
+        broken, build_node, fail_at=urls.index(f"{_ATTACHMENT_LIST}/60"))
+
+    assert files["book/page.md"].decode().endswith(
+        f"[s](attachments/page/six.txt) [t]({_WIKI_ATTACHMENT}/60)")
+    assert files["book/page.html"].decode() == (
+        f'<a href="attachments/page/six.txt">s</a> <a href="{_WIKI_ATTACHMENT}/60">t</a>')
+    assert failed == ["attachments/page/sixty.txt"]
 
 
 def test_page_survives_any_single_failed_request(tmp_path, build_node):
@@ -260,16 +242,13 @@ def test_page_survives_any_single_failed_request(tmp_path, build_node):
     error handling is caught without having to name it here."""
     page_files = {_MARKDOWN: "book/page.md", _HTML: "book/page.html"}
     (tmp_path / "clean").mkdir()
-    urls, files = _export_failing_request(tmp_path / "clean", build_node)
+    urls, files, _ = _export_failing_request(tmp_path / "clean", build_node)
     assert set(page_files.values()) <= set(files)
-    # both listings, a download per asset, a link lookup and both page formats
-    assert {_IMAGE_LIST, _ATTACHMENT_LIST, _GOOD_IMAGE, _IMAGE_DETAIL,
-            f"{_ATTACHMENT_LIST}/6", _MARKDOWN, _HTML} <= set(urls)
 
     lost = {}
     for index, url in enumerate(urls):
         (tmp_path / str(index)).mkdir()
-        _, files = _export_failing_request(tmp_path / str(index), build_node, fail_at=index)
+        _, files, _ = _export_failing_request(tmp_path / str(index), build_node, fail_at=index)
         # a failed page export may only lose its own format
         expected = {name for page, name in page_files.items() if page != url}
         if expected - set(files):

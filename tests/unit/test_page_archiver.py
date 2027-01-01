@@ -242,7 +242,7 @@ class TestPageAssetParentPath:
             lambda kind: {7: [img]} if kind == "images" else {}
         )
         archiver.asset_archiver.get_asset_bytes.return_value = b"PNGDATA"
-        archiver.asset_archiver.update_asset_links.side_effect = lambda *a, **kw: (a[2], [])
+        archiver.asset_archiver.update_asset_links.side_effect = lambda *a, **kw: a[1]
 
         written = {}
         archiver.write_data = written.__setitem__

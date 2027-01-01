@@ -61,7 +61,7 @@ class NotifyResult:  # pylint: disable=too-many-instance-attributes
     removed: list[str] = field(default_factory=list)    # local files clean_up() deleted
     cleanup_error: str | None = None    # str(exception) when local retention pruning failed
     # Content-loss ledger: names of node exports / asset downloads that were
-    # skipped after fetch failures, plus assets whose links were not rewritten.
+    # skipped after fetch failures, or a note for a failed asset listing.
     # Non-empty => status was downgraded to PARTIAL.
     failed_nodes: list[str] = field(default_factory=list)
     failed_assets: list[str] = field(default_factory=list)
