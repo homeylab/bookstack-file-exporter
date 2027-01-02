@@ -13,6 +13,10 @@ Tasks are in `Taskfile.yml` ([go-task](https://taskfile.dev)); run `task --list`
 
 In a git worktree, run `task worktree:setup` to copy `.env` and `config.yml` from the main checkout. If there are none to copy, skip live runs and say so. Never print the values in `.env`.
 
+## Comments
+
+Comment only what the code can't show: reasons, limits and library quirks. Say what would break and what could change it, rather than "don't change this". Don't explain Python or repeat the code.
+
 ## Config options
 
 When you add or change an option, update `docs/configuration.md` and `examples/config.yml` too.

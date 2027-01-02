@@ -35,14 +35,10 @@ class Node():
         self.meta = meta
         self._parent = parent
         self._path_prefix = path_prefix
-        # for convenience/usage for exporter
         self.name = self.get_name(self.meta['slug'], self.meta['name'])
-        # id() is a built-in function and should not be used as a variable name
         self.id_: int = self.meta['id']
         self._display_name = self.meta['name']
-        # children
         self._children = self._get_children()
-        # if parent
         self._file_path = self._get_file_path()
 
     def get_name(self, slug: str, name: str) -> str:
@@ -60,7 +56,6 @@ class Node():
 
     def _get_children(self) -> list[dict[str, str | int]]:
         children = []
-        # find first match
         for match in _CHILD_KEYS:
             if match in self.meta:
                 children = self.meta[match]
@@ -70,12 +65,8 @@ class Node():
     @property
     def file_path(self):
         """get the base file path"""
-        # check to see if parent exists
         if not self._file_path:
-            # return base path + name if no parent
             return f"{self._path_prefix}{self.name}"
-        # if parent exists
-        # return the combined path
         return f"{self._path_prefix}{self._file_path}"
 
     @property

@@ -44,10 +44,10 @@ def entrypoint(args: argparse.Namespace) -> int:
     # failure (per-cycle errors are caught and mark_failed inside the loop). It has
     # already logged an operator-readable line before re-raising, so mirror the
     # config-error path above: suppress the redundant top-level traceback (debug
-    # only) and exit cleanly with 1 instead of dumping a traceback. If another
-    # OSError source is ever introduced on a non-cycle path, it must log its own
-    # operator-readable line before reaching this catch, or it will be silently
-    # reduced to exit 1 with only a debug-level traceback.
+    # only) and exit cleanly with 1 instead of dumping a traceback. An
+    # OSError from a new source outside the cycle would end up here too, and would
+    # exit 1 with only a debug-level traceback unless it logs its own
+    # operator-readable line first.
     try:
         if inputs.run_schedule:
             return _run_scheduled(
@@ -270,42 +270,32 @@ def _run_local_cleanup(archive: Archiver) -> tuple[list[str], str | None]:
 def exporter(config: ConfigNode, stop: threading.Event | None = None) -> NotifyResult | None:
     """export bookstack nodes and archive locally and/or remotely"""
 
-    #### Export Data #####
-    # need to implement pagination for apis
     log.info("Beginning run")
 
-    ## Helper functions with user provided (or defaults) http config
     http_client = HttpHelper(config.headers, config.user_inputs.http_config,
                              config.base_url,
                              export_workers=config.user_inputs.export_workers)
 
-    ## Build node filter from user config (None when no filters are configured)
     node_filter = NodeFilter(config.user_inputs.filters) if config.user_inputs.filters else None
 
-    ## Use exporter class to get all the resources (pages, books, etc.) and their relationships
     log.info("Building shelve/book/chapter/page relationships")
     export_helper = NodeExporter(config.urls, http_client, node_filter=node_filter, stop=stop)
-    ## shelves
     shelve_nodes: dict[int, Node] = export_helper.get_all_shelves()
-    ## books (always needed - basis for all export levels)
     book_nodes: dict[int, Node] = export_helper.get_all_books(shelve_nodes,
                                                               config.unassigned_book_dir)
 
-    ## Build archiver before the level branch (shared for all levels)
     archive: Archiver = Archiver(config, http_client)
 
     # Inject the cooperative-shutdown flag. Both modes pass a real Event now;
     # stop is None only when run()/exporter() are called directly (tests/library use).
     archive.set_stop(stop)
 
-    # create export directory if not exists
     archive.create_export_dir()
 
     # Remove orphaned .tar/.tgz.incomplete from prior runs (SIGKILL backstop) before
     # this cycle writes anything.
     archive.sweep_orphans()
 
-    ## Select nodes by export level
     export_level = config.user_inputs.export_level
     nodes: dict[int, Node]
     if export_level == "books":
@@ -313,7 +303,6 @@ def exporter(config: ConfigNode, stop: threading.Event | None = None) -> NotifyR
     elif export_level == "chapters":
         nodes = export_helper.get_chapter_nodes(book_nodes)
     else:
-        # default: "pages"
         nodes = export_helper.get_all_pages(book_nodes)
 
     # A shutdown signal during the fetch above leaves the node tree truncated.
@@ -331,7 +320,6 @@ def exporter(config: ConfigNode, stop: threading.Event | None = None) -> NotifyR
 
     log.info("Beginning archive")
     try:
-        # get all content for each node
         archive.get_bookstack_exports(nodes)
 
         # Graceful shutdown requested mid-cycle: drop the incomplete archive and skip
@@ -355,7 +343,6 @@ def exporter(config: ConfigNode, stop: threading.Event | None = None) -> NotifyR
             log.warning("No %s content was archived. Nothing to upload", export_level)
             return NotifyResult(status=ExportStatus.EMPTY, export_level=export_level)
 
-        # close the archive stream and publish the .tgz
         archive.create_archive()
 
         # attempt every remote target, then derive status (raises only when no copy survives)

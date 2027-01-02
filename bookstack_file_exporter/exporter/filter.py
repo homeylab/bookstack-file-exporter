@@ -23,7 +23,6 @@ class NodeFilter:
     _RESOURCE_TYPES = ("shelves", "books", "chapters", "pages")
 
     def __init__(self, filters: Filters | None) -> None:
-        # Compile patterns once per resource type.
         # _include and _exclude map resource_type → list[re.Pattern] | None.
         # None means "no filter configured" (always keep / no gate).
         # Empty list means "empty gate" — for include that means keep-all;
@@ -62,16 +61,13 @@ class NodeFilter:
         include_patterns = self._include.get(resource_type)
         exclude_patterns = self._exclude.get(resource_type)
 
-        # No filter configured for this type → always keep.
         if include_patterns is None and exclude_patterns is None:
             return True
 
-        # Include gate: non-empty list → name must match at least one pattern.
         if include_patterns:
             if not any(p.fullmatch(name) for p in include_patterns):
                 return False
 
-        # Exclude gate: any match → drop (exclude wins).
         if exclude_patterns and any(p.fullmatch(name) for p in exclude_patterns):
             return False
 

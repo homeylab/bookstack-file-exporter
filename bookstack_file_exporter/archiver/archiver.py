@@ -49,7 +49,6 @@ class Archiver:
     def __init__(self, config: ConfigNode, http_client: HttpHelper,
                  node_archiver=None, s3_archiver_cls=S3CompatibleArchiver):
         self.config = config
-        # for convenience
         self.base_dir = self._level_base_dir(config.base_dir_name,
                                              config.user_inputs.export_level)
         self.archive_dir = self._generate_root_folder(self.base_dir)
@@ -82,7 +81,6 @@ class Archiver:
                 asset_config=self.config.user_inputs.assets,
                 export_workers=self.config.user_inputs.export_workers,
             )
-        # default: "pages"
         return PageArchiver(self.archive_dir, self.config, http_client)
 
     def create_export_dir(self):
@@ -111,8 +109,8 @@ class Archiver:
     def set_stop(self, stop):
         """Inject the shutdown flag into the node archiver for cooperative cancel.
 
-        One-shot mode never calls this, so the archiver's flag stays None (no-op
-        at every checkpoint). Scheduled mode forwards its threading.Event here.
+        Both run modes pass a threading.Event. stop is None only when run()/exporter()
+        are called directly (tests/library use), which makes every checkpoint a no-op.
         """
         self._archiver.set_stop(stop)
 
@@ -174,7 +172,6 @@ class Archiver:
         """finalize the streaming archive: close and atomically rename to .tgz"""
         self._archiver.finalize_archive()
 
-    # send to remote systems
     def archive_remote(self) -> list[UploadOutcome]:
         """Upload to every configured target, attempting all even if some fail.
 
@@ -240,7 +237,6 @@ class Archiver:
 
     def clean_up(self) -> list[str]:
         """remove archive after sending to remote target; return files deleted"""
-        # this captures keep_last = 0
         if not self.config.user_inputs.keep_last:
             return []
         to_delete = self._get_stale_archives()
@@ -270,8 +266,6 @@ class Archiver:
         return self._archiver.content_written
 
     def _get_stale_archives(self) -> list[str]:
-        # if user is uploading to object storage
-        # delete the local .tgz archive since we have it there already
         archive_list: list[str] = util.scan_archives(self.base_dir,
                                                      self._archiver.file_extension_map['tgz'])
         if not archive_list:
@@ -284,8 +278,9 @@ class Archiver:
                         if common_util.same_export_level(os.path.basename(p), export_level)]
         if not archive_list:
             return []
-        # if negative number, we remove all local archives for this level
-        # assume user is using remote storage and will upload there
+        # A negative keep_last removes every local archive for this level, including one
+        # left by an earlier run whose uploads all failed, which has no remote copy.
+        # Config loading requires a remote target for a negative keep_last.
         if self.config.user_inputs.keep_last < 0:
             log.debug("Local archive files will be deleted, keep_last: -1")
             return archive_list

@@ -101,7 +101,6 @@ class ConfigNode:
         return build_user_input(load_yaml_config(config_file))
 
     def _generate_credentials(self) -> tuple[str, str]:
-        # if user provided credentials in config file, load them
         token_id = self.user_inputs.credentials.token_id
         token_secret = self.user_inputs.credentials.token_secret
 
@@ -141,12 +140,10 @@ class ConfigNode:
     @property
     def base_url(self) -> str:
         """BookStack host including scheme, without a trailing slash"""
-        # remove trailing slash
         host = self.user_inputs.host.rstrip('/')
         # check to see if http protocol is defined (scheme prefix, not substring:
         # a host like 'myhttphost.local' must still get the https:// default)
         if not host.startswith(("http://", "https://")):
-            # use https by default
             return f"https://{host}"
         return host
 

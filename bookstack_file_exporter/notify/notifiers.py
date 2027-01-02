@@ -84,7 +84,7 @@ def _content_failure_bullets(result: NotifyResult | None) -> list[str]:
 # pylint: disable=too-few-public-methods
 class AppRiseNotify:
     """
-    AppRiseNotify helps send notifications via apprise for failed export runs
+    AppRiseNotify helps send notifications via apprise about export runs
 
     Args:
         :config: <notifications.ResolvedAppriseConfig> = Configuration with user inputs and
@@ -100,8 +100,8 @@ class AppRiseNotify:
     def _create_client(self):
         # apprise >=1.10.0: AppriseAsset fields are read-only properties,
         # settable only via constructor kwargs; and Apprise.add() bakes the
-        # asset into each plugin at add-time, so the asset must be passed at
-        # Apprise(asset=...) construction -- never assigned after add().
+        # asset into each plugin at add-time, so one assigned after add() wouldn't
+        # reach them. That's why it is passed at Apprise(asset=...) construction.
         asset_kwargs = {}
         if self.config.storage_path:
             asset_kwargs["storage_path"] = self.config.storage_path
@@ -112,7 +112,7 @@ class AppRiseNotify:
         client = Apprise(asset=asset)
 
         if self.config.config_path:
-            # same asset must be threaded into AppriseConfig too -- otherwise
+            # AppriseConfig gets the same asset too, otherwise
             # config-file-loaded plugins get AppriseConfig's own default asset
             # instead of the storage_path/plugin_paths built above.
             app_config = AppriseConfig(asset=asset)
