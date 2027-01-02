@@ -91,8 +91,9 @@ tasks:
   dev:
     desc: Run the exporter from source against the local BookStack and MinIO (start them with dev:up)
     interactive: true
-    # Values from the shell or .env would win over the config, so remove them
-    cmd: env -u BOOKSTACK_TOKEN_ID -u BOOKSTACK_TOKEN_SECRET -u APPRISE_URLS uv run bookstack-file-exporter -c scripts/local/config.yml
+    # Values from the shell or .env would win over the config, so remove them. uv could also load them
+    # from a file, if UV_ENV_FILE is set
+    cmd: env -u BOOKSTACK_TOKEN_ID -u BOOKSTACK_TOKEN_SECRET -u APPRISE_URLS uv run --no-env-file bookstack-file-exporter -c scripts/local/config.yml
 
   dev:down:
     desc: Remove the local BookStack and MinIO, and their data
