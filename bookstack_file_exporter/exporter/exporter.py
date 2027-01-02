@@ -130,6 +130,10 @@ class NodeExporter():
             for child in selector.selectable_children(
                     parent.children, resource_type, self._node_filter, node_type):
                 child_id = child['id']
+                if child_id in child_nodes:
+                    # A book that is also on an earlier shelf
+                    child_nodes[child_id].add_parent(parent)
+                    continue
                 child_url = f"{base_url}/{child_id}"
                 child_data = self._get_json_response(child_url)
                 child_node = Node(child_data, parent)

@@ -85,7 +85,7 @@ class TestCooperativeCancellation:
         # asset nodes present; the per-asset guard must break before the first one.
         page_archiver.asset_archiver = MagicMock()
         failed = page_archiver._archive_node_assets(
-            "images", "parent/path", "page-1", [MagicMock(), MagicMock()])
+            "images", ["parent/path"], "page-1", [MagicMock(), MagicMock()])
 
         # broke immediately: no asset bytes were fetched (real download call is
         # asset_archiver.get_asset_bytes, node_archiver.py:144)

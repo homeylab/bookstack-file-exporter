@@ -350,7 +350,7 @@ class TestAssetDownload:
         archiver.asset_archiver.get_asset_bytes.return_value = b"PNGDATA"
         written = {}
         archiver.write_data = written.__setitem__
-        failed = archiver._archive_node_assets("images", node.file_path, "pg", [img])
+        failed = archiver._archive_node_assets("images", node.file_paths, "pg", [img])
         assert failed == set()
         assert f"{archiver.archive_base_path}/bk/images/pg/img.png" in written
 

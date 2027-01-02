@@ -194,13 +194,13 @@ class NodeArchiver:
                 pages[child["id"]] = self._page_name(child)
         return pages
 
-    def _archive_node_assets(self, asset_type: str, parent_path: str, page_name: str,
+    def _archive_node_assets(self, asset_type: str, parent_paths: list[str], page_name: str,
                              asset_nodes: list[ImageNode | AttachmentNode]) -> set[int]:
-        """Download assets for one source page into <parent_path>/<prefix>/<page_name>/."""
+        """Download assets for one source page into <parent_path>/<prefix>/<page_name>/,
+        under each of parent_paths."""
         if not asset_nodes:
             return set()
         failed_assets: set[int] = set()
-        node_base_path = f"{self.archive_base_path}/{parent_path}"
         for asset_node in asset_nodes:
             if self._stop_requested():
                 break
@@ -213,8 +213,10 @@ class NodeArchiver:
                           "for asset located at: %s - skipping (%s)",
                           asset_node.download_url, exc)
                 continue
-            asset_path = f"{node_base_path}/{asset_node.get_relative_path(page_name)}"
-            self.write_data(asset_path, asset_data)
+            relative_path = asset_node.get_relative_path(page_name)
+            for parent_path in parent_paths:
+                self.write_data(
+                    f"{self.archive_base_path}/{parent_path}/{relative_path}", asset_data)
         return failed_assets
 
     def _get_image_meta(self) -> dict[int, list]:
@@ -248,28 +250,28 @@ class NodeArchiver:
         """Map {page_id: page_name} of pages whose assets attach to this node."""
         return self._descendant_page_names(node)
 
-    def _asset_parent_path(self, node: Node) -> str:
-        """Directory (relative to archive_base_path) under which page assets are written."""
-        return node.file_path
+    def _asset_parent_paths(self, node: Node) -> list[str]:
+        """Directories (relative to archive_base_path) under which page assets are written."""
+        return node.file_paths
+
+    def _node_output_paths(self, node: Node) -> list[str]:
+        """Path fragments (relative to archive_base_path, no extension) for export/meta files."""
+        return [f"{path}/{node.name}" for path in node.file_paths]
 
     def _node_output_path(self, node: Node) -> str:
-        """Path fragment (relative to archive_base_path, no extension) for export/meta files."""
-        return f"{node.file_path}/{node.name}"
+        """First of _node_output_paths, to name the node once in the failure ledger."""
+        return self._node_output_paths(node)[0]
+
+    def _write_node_file(self, node: Node, suffix: str, data: bytes):
+        for path in self._node_output_paths(node):
+            self.write_data(f"{self.archive_base_path}/{path}{suffix}", data)
 
     def _archive_node(self, node: Node, export_format: str, data: bytes):
-        file_name = (
-            f"{self.archive_base_path}/"
-            f"{self._node_output_path(node)}{_FILE_EXTENSION_MAP[export_format]}"
-        )
-        self.write_data(file_name, data)
+        self._write_node_file(node, _FILE_EXTENSION_MAP[export_format], data)
 
     def _archive_node_meta(self, node: Node, meta_data: dict):
-        meta_file_name = (
-            f"{self.archive_base_path}/"
-            f"{self._node_output_path(node)}{_FILE_EXTENSION_MAP['meta']}"
-        )
         bytes_meta = archiver_util.get_json_bytes(meta_data)
-        self.write_data(meta_file_name, bytes_meta)
+        self._write_node_file(node, _FILE_EXTENSION_MAP['meta'], bytes_meta)
 
     def _archive_level(self, nodes: dict[int, Node],
                        resource_type: str, label: str):
@@ -451,7 +453,7 @@ class NodeArchiver:
                 if not assets:
                     continue
                 failed = self._archive_node_assets(
-                    asset_type, self._asset_parent_path(node), page_name, assets)
+                    asset_type, self._asset_parent_paths(node), page_name, assets)
                 failed_paths.extend(
                     a.get_relative_path(page_name) for a in assets if a.id_ in failed)
                 survivors = [a for a in assets if a.id_ not in failed]
@@ -571,11 +573,11 @@ class PageArchiver(NodeArchiver):
     def _asset_page_map(self, node: Node) -> dict[int, str]:
         return {node.id_: node.name}
 
-    def _asset_parent_path(self, node: Node) -> str:
-        return node.parent.file_path
+    def _asset_parent_paths(self, node: Node) -> list[str]:
+        return node.parent.file_paths
 
-    def _node_output_path(self, node: Node) -> str:
-        return node.file_path
+    def _node_output_paths(self, node: Node) -> list[str]:
+        return node.file_paths
 
     def archive(self, page_nodes: dict[int, Node]):
         """Export page contents and their images/attachments."""
