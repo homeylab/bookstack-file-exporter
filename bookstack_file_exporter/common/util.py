@@ -28,9 +28,9 @@ EXPORT_BASENAME = "bookstack_export"
 
 # Non-default export levels. `pages` is the default and carries NO level token in
 # its archive name (`bookstack_export_<ts>.tgz`), so it is matched by exclusion.
-# MUST stay in sync with the export_level Literal in config_helper.models.UserInput
-# (a level added there but omitted here would leak into pages pruning); the
-# test_level_tokens_track_export_level_literal drift test enforces this.
+# If a level is added to the export_level Literal in config_helper.models.UserInput but
+# not here, `pages` runs could delete that level's archives when pruning. The
+# test_level_tokens_track_export_level_literal drift test catches this.
 _LEVEL_TOKENS = frozenset({"books", "chapters"})
 
 
@@ -116,7 +116,7 @@ class HttpHelper:
         # default rather than hardcode it. Single host, so only pool_maxsize matters;
         # pool_connections default is fine.
         # Thread-safety note: when export_workers > 1 this one Session is shared by
-        # every worker thread (see archiver._export_nodes_parallel). requests.Session
+        # every worker thread (see NodeArchiver._export_nodes_parallel). requests.Session
         # is not contractually thread-safe, but it is safe HERE: the underlying
         # urllib3 connection pool is thread-safe, we never mutate the Session per
         # request (headers are passed per-call), and cookies are blocked in
@@ -140,10 +140,6 @@ class HttpHelper:
         # mid-export. A fresh requests call (pre-Session) never persisted the cookie, so
         # this regressed when the shared Session was introduced.
         session.cookies.set_policy(DefaultCookiePolicy(allowed_domains=[]))
-        # {backoff factor} * (2 ** ({number of previous retries}))
-        # {raise_on_status} if status falls in status_forcelist range
-        #  and retries have been exhausted.
-        # {status_force_list} 413, 429, 503 defaults are overwritten with additional ones
         retries = Retry(total=self.retry_count,
                         backoff_factor=self.backoff_factor,
                         raise_on_status=True,
@@ -153,7 +149,6 @@ class HttpHelper:
         session.mount("http://", adapter)
         return session
 
-    # more details on options: https://urllib3.readthedocs.io/en/stable/reference/urllib3.util.html
     def http_get_request(self, url: str) -> requests.Response:
         """make http requests and return response object"""
         # verify is passed per-call because requests gives env vars precedence over
@@ -171,11 +166,10 @@ class HttpHelper:
             # request by catching RequestException, so make these one too.
             raise requests.exceptions.InvalidURL(f"Invalid URL {url!r}: {e}") from e
         try:
-            #raise_for_status() throws an exception on codes 400-599
             response.raise_for_status()
         except requests.exceptions.HTTPError as e:
-            # this means it either exceeded 50X retries in `http_get_request` handler
-            # or it returned a 40X which is not expected
+            # Running out of retries for a status in retry_codes raises RetryError from
+            # get() above, so this is usually a status that isn't, such as a 404.
             log.error("Bookstack request failed with status code: %d on url: %s",
                       response.status_code, url)
             raise e

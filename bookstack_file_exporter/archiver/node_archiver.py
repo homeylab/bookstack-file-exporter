@@ -36,7 +36,8 @@ _REWRITABLE_FORMATS = {"markdown", "html"}
 # fast the BookStack instance answers concurrent requests, which varies by deployment,
 # so we advise rather than cap. User-facing rate-limit /
 # 429 guidance is the single source of truth on the field in config_helper/models.py.
-# NOTE: docs/configuration.md "Parallel Export" mirrors this 16 in prose; keep in sync.
+# docs/configuration.md "Parallel Export" repeats this 16, so it goes stale if only
+# this value changes.
 _EXPORT_WORKERS_SOFT_MAX = 16
 
 
@@ -62,7 +63,7 @@ class NodeArchiver:
 
     Holds level-agnostic primitives: tar/gzip helpers, a generic export loop,
     and shared file-path/extension logic. Subclasses add level-specific
-    state (e.g. asset handling for pages) and implement ``archive``.
+    state (e.g. which pages' assets belong to a node) and implement ``archive``.
 
     Args:
         :archive_dir: <str> = directory where data will be put into.
@@ -80,12 +81,10 @@ class NodeArchiver:
         self.export_formats = export_formats
         self.http_client = http_client
         self.export_meta = export_meta
-        # full path with .tgz extension
         self.archive_file = f"{archive_dir}{_FILE_EXTENSION_MAP['tgz']}"
         # streaming archive target; renamed to archive_file on finalize
         self.incomplete_file = f"{self.archive_file}.incomplete"
         self._tar_stream = archiver_util.TarStream(self.incomplete_file)
-        # base folder name inside the tgz archive
         self.archive_base_path = os.path.basename(archive_dir)
         # asset handling (shared by page/book/chapter); None => disabled
         self.asset_config = asset_config
@@ -177,7 +176,8 @@ class NodeArchiver:
     def _descendant_page_names(self, node: Node) -> dict[int, str]:
         """Map {page_id: page_name} for every page under a book/chapter node.
 
-        Do NOT rely on a ``type`` key for pages. Verified against fixtures:
+        Checking ``type`` alone would miss pages, because not all of them have it.
+        Verified against fixtures:
         - book ``contents`` children carry ``type`` ('page'|'chapter'); chapter
           children carry a nested ``pages`` list.
         - chapter-detail ``pages`` entries (and the book's chapter-nested
@@ -295,8 +295,8 @@ class NodeArchiver:
                       attachment_map: dict[int, list]):
         """Fetch and archive each node in every requested format.
 
-        The only caller (_archive_level) always passes real maps (empty when
-        modify_links is off), so no None-defaulting is needed. export_workers==1
+        The maps are empty when that asset type isn't exported or couldn't be
+        listed, so no None-defaulting is needed. export_workers==1
         runs serially; >1 fans node fetches across a thread pool. Both paths
         share the same error contract: a failing node is skipped and recorded
         (-> PARTIAL); ArchiveWriteError aborts.
@@ -344,40 +344,28 @@ class NodeArchiver:
           - in-flight nodes are NOT interrupted -- they keep running until their own
             _stop_requested() checkpoints inside _export_node bail out, then the
             with-block exit waits for them to finish.
-        The explicit shutdown(cancel_futures=True) is required: the with-exit shutdown
-        runs WITHOUT cancel_futures, so without this call queued work would all run.
+        The explicit shutdown(cancel_futures=True) is there because the with-exit
+        shutdown doesn't cancel queued futures, so they would all still run.
         A worker raising a non-request error (RequestException is already swallowed
         per-format inside _export_node) is logged and skipped so one bad node never
         aborts the run - EXCEPT ArchiveWriteError: that means the shared tar stream
         is poisoned and no later node can be written, so the run aborts promptly
         instead of fetching the rest for nothing.
         """
-        # Threads (not processes) because the work is I/O-bound: each node spends
-        # almost all its time waiting on a network round-trip to BookStack, and
-        # Python releases the GIL during blocking I/O, so the waits genuinely
-        # overlap. (Unlike Go goroutines, Python threads do NOT parallelize
-        # CPU-bound work — the GIL serializes that — but that is not our case.)
-        # `with ThreadPoolExecutor(...)` is a context manager: its __exit__ calls
-        # executor.shutdown(wait=True), so we always join every worker before
-        # returning, even on an exception.
+        # Threads, not processes: each node spends nearly all its time waiting on
+        # BookStack, and those waits overlap.
         with ThreadPoolExecutor(max_workers=self.export_workers) as executor:
             # {future: node} so the exception path below can name the lost node
             futures = {}
             for _, node in nodes.items():
                 if self._stop_requested():
                     break
-                # submit() schedules the call on a pool thread and returns
-                # immediately with a Future handle (a promise of the result).
                 futures[executor.submit(
                     self._export_node, node, resource_type, image_map,
                     attachment_map)] = node
-            # as_completed yields each future the moment it finishes, in
-            # completion order (NOT submission order) — so we react to whichever
-            # node returns first.
             for future in as_completed(futures):
-                # future.result() re-raises, in THIS thread, any exception the
-                # worker thread raised. We catch broadly so one bad node is logged
-                # and skipped rather than aborting every other node's export.
+                # result() re-raises the worker's exception. Catch broadly, so that one
+                # bad node doesn't abort every other node's export.
                 try:
                     self._merge_failures(future.result())
                 except archiver_util.ArchiveWriteError:
@@ -508,8 +496,8 @@ class NodeArchiver:
         stream is poisoned or the closing flush fails, so a corrupt archive is
         never renamed into place. The unconditional os.rename never sees a
         missing .incomplete: run.py only calls create_archive() after its
-        has_exported_content / content_written gates proved a write happened —
-        do not call this on an empty run.
+        has_exported_content / content_written gates proved a write happened.
+        On an empty run, the rename would raise FileNotFoundError.
 
         If the run ledger recorded any content loss (failed node exports or
         failed asset downloads), the published name gets a `_partial` marker

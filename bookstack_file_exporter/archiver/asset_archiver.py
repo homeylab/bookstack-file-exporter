@@ -98,7 +98,7 @@ class AssetNode:  # pylint: disable=too-few-public-methods  # holds data
 
 class ImageNode(AssetNode):  # pylint: disable=too-few-public-methods  # holds data
     """
-    ImageNode handles image meta data and markdown url replacement.
+    ImageNode holds an image's file name and URLs.
 
     Args:
         :meta_data: <dict[str, Union[int, str]]> = image meta data
@@ -118,7 +118,7 @@ class ImageNode(AssetNode):  # pylint: disable=too-few-public-methods  # holds d
 
 class AttachmentNode(AssetNode):
     """
-    AttachmentNode handles attachment meta data and markdown url replacement.
+    AttachmentNode holds an attachment's file name and URLs.
 
     Args:
         :meta_data: <dict[str, Union[int, str, bool]]> = attachment meta data
@@ -142,8 +142,9 @@ class AttachmentNode(AssetNode):
     def set_page_url(self, asset_data: dict) -> None:
         """Take the link that pages use from a download response's links.html.
 
-        The listing doesn't include it. Don't build it from base_url: BookStack uses
-        its own APP_URL, which can differ from the configured host.
+        The listing doesn't include it. Building it from base_url could give a link that
+        pages don't have: BookStack uses its own APP_URL, which can differ from the
+        configured host.
         """
         html_str = (asset_data.get('links') or {}).get('html') or ""
         link = BeautifulSoup(html_str, "html.parser").find("a", href=True)
@@ -203,10 +204,10 @@ class AssetArchiver:
         real bytes from the authenticated image-data API (GET .../{id}/data,
         BookStack v25.11+).
 
-        The API fallback fires ONLY on that login/HTML signal, never on a public-URL
-        HTTPError/RetryError: a missing image (404) or a transient public-URL 5xx must
-        fail cleanly to a skipped asset (-> PARTIAL), not detour into /data and its
-        retry ladder. Secure images always surface as login HTML, so narrowing the
+        The API fallback fires only on that login/HTML signal. A public-URL
+        HTTPError/RetryError skips the asset (-> PARTIAL): a missing image (404) should
+        be reported as missing, and for a transient 5xx, trying /data too would add
+        another round of retries. Secure images always surface as login HTML, so narrowing the
         trigger loses no coverage. On a pre-v25.11 instance the /data recovery 404s
         -> propagates -> PARTIAL (secure images are unfetchable there by any route).
         """
@@ -293,14 +294,15 @@ class AssetArchiver:
             asset_nodes: list[ImageNode | AttachmentNode]) -> bytes:
         """Update HTML links in page data using bs4 URL discovery + literal replacement.
 
-        Caller must guard on modify_links before invoking this method.
+        This doesn't check modify_links, so the caller does that first.
         """
         if not asset_nodes:
             return page_data
         url_map = self._build_url_map(page_name, asset_nodes)
-        # Parse to find which URLs the page links to or embeds. Do NOT remove this filter:
-        # without it, a URL that only appears as text, such as in <code>, would be replaced
-        # too. A URL found here is still replaced everywhere on the page, including in text.
+        # Parse to find which URLs the page links to or embeds. Without this filter, a URL
+        # that only appears as text, such as in <code>, would be replaced too. A URL found
+        # here is still replaced everywhere on the page, including in text. Issue #209
+        # covers whether that's wanted.
         soup = BeautifulSoup(page_data, "html.parser",
                              parse_only=SoupStrainer(list(_URL_ATTRIBUTES)))
         matched_urls: dict[str, str] = {}
@@ -308,8 +310,6 @@ class AssetArchiver:
         # Anchor-wrapped images: three-branch src resolution + parent href.
         for img in soup.find_all("img", src=True):
             src = img["src"]
-            # Compute parent anchor once; shared by branch 1 (base64 reuse) and
-            # the href-localization pass below.
             parent = img.parent
             href = parent.get("href", "") if parent and parent.name == "a" else ""
             if src.startswith("data:"):
@@ -380,8 +380,7 @@ class AssetArchiver:
 
         Same risk applies to image filenames that share prefixes
         (`foo.png` vs `foo.png.thumb`), though BookStack's standard image
-        URLs don't exhibit this. `sorted(dict, key=len, reverse=True)`
-        iterates the dict's keys in descending length order.
+        URLs don't exhibit this.
 
         Sorting can't help when the longer URL isn't in the map, because its asset
         was skipped. So a URL followed by another digit is never replaced: it is a

@@ -87,9 +87,6 @@ class S3CompatibleArchiver:
 
         Upload errors are intentionally surfaced to the caller (archiver.py owns per-target
         aggregation), unlike _validate_bucket which wraps failures in ValueError."""
-        # this will be the name of the object to upload
-        # only get the file name not path
-        # we are going to use the prefix provided by the user for object storage
         file_name = os.path.basename(local_file_path)
         object_path = f"{self.prefix}/{file_name}" if self.prefix else file_name
         self._client.upload_file(local_file_path, self.bucket, object_path)

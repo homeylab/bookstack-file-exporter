@@ -90,12 +90,10 @@ class S3StorageConfig(StrictModel):
     @model_validator(mode="before")
     @classmethod
     def _reject_removed_or_renamed_keys(cls, raw):
-        """Reject renamed keys loudly. pydantic's default extra='ignore' would SILENTLY
-        drop them — for a backup tool that means a v2.3.0 config moved into an
-        object_storage list but keeping a leftover 'host:'/'path:' would parse as
-        endpoint=None and quietly become an AWS target. Same fail-loud principle as
-        UserInput._reject_removed_keys. 'host'/'path' were the v2.3.0 field names, renamed
-        to 'endpoint'/'prefix'."""
+        """Reject renamed keys with a migration hint, ahead of extra='forbid' and its
+        generic unknown-key error. 'host'/'path' were the v2.3.0 field names, renamed to
+        'endpoint'/'prefix'. If a leftover 'host:' were ignored instead, the entry would
+        have no endpoint and quietly become an AWS target."""
         return cls._reject_keys(raw, {
             "host": "object_storage: 'host' was renamed to 'endpoint'. "
                     "Update your config (see 'Migrating from v2' in docs/remote-storage.md).",
@@ -128,8 +126,9 @@ class S3StorageConfig(StrictModel):
 
     @model_validator(mode="after")
     def _check_credentials_present(self):
-        """Fail-closed: an entry MUST carry explicit creds (env NAMES or inline) OR opt
-        into the ambient chain via ambient_auth. Never silently fall through to ambient."""
+        """Fail-closed: an entry needs explicit creds (env NAMES or inline), or ambient_auth
+        to opt into the ambient chain. Falling through to ambient silently could send
+        backups using credentials the user didn't choose."""
         has_env = bool(self.access_key_env and self.secret_key_env)
         has_inline = bool(self.access_key and self.secret_key)
         if not (has_env or has_inline or self.ambient_auth):
@@ -268,9 +267,9 @@ class UserInput(StrictModel):
     output_path: str = ""
     # Export granularity: "pages" = one file per page (default),
     # "books" = one combined file per book, "chapters" = one combined file per chapter.
-    # Note: assets.export_images/attachments/modify_links apply at all levels;
-    # for book/chapter, modify_links localizes assets in markdown exports
-    # (html/pdf embed assets server-side and are not rewritten at these levels).
+    # Note: assets.export_images/attachments/modify_links apply at all levels.
+    # modify_links only rewrites markdown and html exports (BookStack embeds the assets
+    # in pdf itself).
     export_level: Literal["pages", "books", "chapters"] = "pages"
     assets: Assets = Assets()
     object_storage: list[S3StorageConfig] | None = None
@@ -294,10 +293,9 @@ class UserInput(StrictModel):
     @model_validator(mode="before")
     @classmethod
     def _reject_removed_keys(cls, raw):
-        """Hard-fail on removed v2 keys that pydantic would otherwise silently drop
-        (extra='ignore'). 'minio:' was REMOVED in v3 (not deprecated -- it no longer
-        does anything), so ANY presence is an error: a backup tool must never run on a
-        stale config that silently produces no uploads. v3.0.0 is the expected break."""
+        """Reject removed v2 keys with a migration hint, ahead of extra='forbid' and its
+        generic unknown-key error. 'minio:' was removed in v3. If it were ignored instead,
+        a stale config would silently produce no uploads."""
         return cls._reject_keys(raw, {
             "minio": "'minio' was removed in v3.0.0; migrate to 'object_storage'. "
                      "See 'Migrating from v2' in docs/remote-storage.md.",

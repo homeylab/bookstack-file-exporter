@@ -10,7 +10,7 @@ log = logging.getLogger(__name__)
 # pylint: disable=too-few-public-methods
 class NotifyHandler:
     """
-    NotifyHandler helps push out notifications for failed export runs
+    NotifyHandler helps push out notifications about export runs
 
     Args:
         :config: <models.Notifications> = User input configuration for notification handlers

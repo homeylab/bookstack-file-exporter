@@ -157,11 +157,9 @@ class NodeExporter():
         # books with no shelf treated like a parent resource
         return self._get_parents(book_url, unassigned, path_prefix)
 
-    # convenience function
     def get_all_books(self, shelve_nodes: dict[int, Node], unassigned_dir: str) -> dict[int, Node]:
         """get all books"""
         book_nodes = {}
-        # get books in shelves
         if shelve_nodes:
             book_nodes = self.get_child_nodes("books", shelve_nodes)
         # A book on both a pruned shelf AND a surviving shelf was collected via the
@@ -176,35 +174,23 @@ class NodeExporter():
         else:
             books_no_shelf = self.get_unassigned_books(book_nodes, unassigned_dir)
 
-        # add new book nodes to map
-        # these should not already be present in map
-        # since we started with shelves first and then moved our way down.
+        # no overlap: get_unassigned_books skips books already collected above
         if books_no_shelf:
             book_nodes.update(books_no_shelf)
 
         return book_nodes
 
-    # convenience function
     def get_all_pages(self, book_nodes: dict[int, Node]) -> dict[int, Node]:
         """get all pages and their content"""
-        ## pages
         page_nodes = {}
         if book_nodes:
-            # add `page` flag, we only want pages
-            # filter out chapters for now
-            # chapters can have their own children/pages
+            # Only pages directly under a book. Chapter pages are added below, so that
+            # their parent is the chapter.
             page_nodes: dict[int, Node] = self.get_child_nodes("pages",
                                                 book_nodes, node_type="page")
-        ## chapters (if exists)
-        # chapter nodes are treated a little differently
-        # chapters are children under books
         chapter_nodes: dict[int, Node] = self.get_chapter_nodes(book_nodes)
-        # add chapter node pages
-        # replace existing page node if found with proper chapter parent
         if chapter_nodes:
             page_chapter_nodes: dict[int, Node] = self.get_child_nodes("pages", chapter_nodes)
-            ## since we filter empty, check if there is any content
-            ## add all chapter pages to existing page nodes
             if page_chapter_nodes:
                 page_nodes.update(page_chapter_nodes)
         return page_nodes

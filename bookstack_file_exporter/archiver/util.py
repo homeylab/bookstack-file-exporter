@@ -21,8 +21,8 @@ class ArchiveWriteError(Exception):
 
     Raised on the first failed member write (which poisons the stream), on any
     later write against a poisoned stream, and by finalize() when the stream is
-    poisoned or the closing flush fails. Callers must never publish the
-    .incomplete once this has been raised.
+    poisoned or the closing flush fails. From then on the .incomplete may be
+    corrupt, and publishing it would leave a backup that can't be fully restored.
     """
 
 class TarStream:
@@ -122,10 +122,9 @@ class TarStream:
         return f" (first error: {self._first_error})"
 
 def get_json_bytes(data: dict[str, str | int]) -> bytes:
-    """dump dict to json file"""
+    """Serialize a dict to indented JSON bytes."""
     return json.dumps(data, indent=4).encode('utf-8')
 
-# set as function in case we want to do checks or final actions later
 def remove_file(file_path: str):
     """remove a file"""
     os.remove(file_path)
