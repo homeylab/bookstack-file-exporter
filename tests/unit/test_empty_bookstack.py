@@ -4,13 +4,10 @@
 import logging
 from typing import Dict
 
-import pytest
-
 from bookstack_file_exporter.exporter.exporter import NodeExporter
 from bookstack_file_exporter.exporter.node import Node
 
 
-@pytest.mark.integration
 def test_full_traversal_empty_bookstack(mock_http_client, api_urls, caplog):
     """empty bookstack: no shelves, no books, no pages — returns empty dicts cleanly"""
     caplog.set_level(logging.WARNING)

@@ -43,7 +43,8 @@ def _add_content() -> None:
         "markdown": f"# Files\n\n![pic]({image['url']})\n\n"
                     f"[notes]({_HOST}/attachments/{attachment['id']})"})
     _create("pages", book_id=book["id"], name="HTML page", html="<p>Written in HTML</p>")
-    _create("books", name="Book on no shelf")
+    unshelved_book = _create("books", name="Book on no shelf")
+    _create("pages", book_id=unshelved_book["id"], name="Unshelved page", markdown="Not on a shelf")
     # Last, because it marks the sample content as complete
     _create("shelves", name=_SHELF, books=[book["id"]])
 

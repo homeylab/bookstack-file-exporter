@@ -1,5 +1,5 @@
 # pylint: disable=missing-class-docstring,missing-function-docstring,redefined-outer-name,unused-argument
-"""Integration regression test for GitHub issue #74.
+"""Regression test for GitHub issue #74.
 
 Exercises NodeExporter.get_all_pages end-to-end with a mocked HttpHelper using
 the book_detail_mixed fixture (2 direct pages + 2 chapters, each chapter fetched
@@ -8,8 +8,6 @@ total).
 """
 from typing import Dict, List, Union
 from unittest.mock import MagicMock
-
-import pytest
 
 from bookstack_file_exporter.exporter.exporter import NodeExporter
 from bookstack_file_exporter.exporter.node import Node
@@ -77,11 +75,10 @@ _CHAPTER_PAGE_IDS: List[int] = [
 
 
 # ---------------------------------------------------------------------------
-# Integration test
+# Test
 # ---------------------------------------------------------------------------
 
-@pytest.mark.integration
-# integration test reads multi-level fixtures; splitting hurts clarity
+# reads multi-level fixtures; splitting hurts clarity
 def test_get_all_pages_mixed_book(  # pylint: disable=too-many-locals
     mock_http_client, api_urls, book_detail_mixed
 ):

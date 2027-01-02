@@ -55,23 +55,22 @@ tasks:
     cmd: uv run pylint --recursive=y bookstack_file_exporter tests scripts
 
   test:
-    desc: Run pytest
+    desc: Run all tests except test:integration
     cmd: uv run pytest
 
   test:cov:
     desc: Run pytest with HTML coverage report
     cmd: uv run pytest --cov-report=html
 
-  test:unit:
-    desc: Run unit tests only (skip integration)
-    cmd: uv run pytest tests/unit
-
   test:integration:
-    desc: Run integration tests only
-    cmd: uv run pytest -m integration
+    desc: Test against the local BookStack (starts it if needed, and leaves it running)
+    cmds:
+      - task: dev:up
+      # Set in the command, not under env:, because a value from the shell would win there
+      - TEST_BOOKSTACK_URL=http://localhost:16875 uv run --no-env-file pytest --no-cov tests/integration
 
   ci:
-    desc: Check uv.lock, lint and run all tests. CI also tests other Python versions
+    desc: Check uv.lock, lint and run task test. CI also runs task test:integration and tests other Python versions
     cmds:
       - uv lock --check
       - task: lint

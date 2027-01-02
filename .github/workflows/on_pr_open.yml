@@ -7,6 +7,11 @@ on:
       - opened
       - reopened
       - synchronize
+    # Skip the tests when a PR only changes docs
+    paths-ignore:
+      - "**.md"
+      - "examples/**"
+      - LICENSE
 
 jobs:
   test:
@@ -22,3 +27,34 @@ jobs:
       with:
         python-version: ${{ matrix.python-version }}
         run-lint: ${{ matrix.python-version == '3.14' && 'true' || 'false' }}
+
+  # Exports from the BookStack in compose.yaml
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    concurrency:
+      group: integration-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+    # The versions are in mise.toml, their checksums in mise.lock. No cache: mise doesn't check
+    # restored tools against the lockfile.
+    - name: Install uv and task
+      uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+      with:
+        version: v2026.12.21
+        cache: false
+        install_args: uv task
+    - name: Sync deps
+      run: uv sync --all-groups --locked
+    - name: Test against BookStack
+      run: task test:integration
+      timeout-minutes: 10
+    - name: Show server logs
+      if: failure()
+      run: docker compose -p bookstack-file-exporter-dev logs --tail 200
