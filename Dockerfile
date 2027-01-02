@@ -1,5 +1,5 @@
 ARG BASE_IMAGE=python
-ARG BASE_IMAGE_TAG=3.14.11-slim-trixie
+ARG BASE_IMAGE_TAG=3.15.3-slim-trixie
 
 FROM ${BASE_IMAGE}:${BASE_IMAGE_TAG}
 
