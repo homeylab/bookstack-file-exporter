@@ -49,6 +49,12 @@ Lint the package and tests:
 task lint
 ```
 
+Before opening a pull request, run the lint and all tests together:
+
+```bash
+task ci
+```
+
 Tests and lint need no BookStack instance or local settings.
 
 ## Running Against BookStack
@@ -57,7 +63,7 @@ To try a change against a real BookStack instance:
 
 1. Copy `.env.example` to `.env` and set your BookStack API token.
 2. Copy `examples/config.yml` to `config.yml` in the repo root and set `host`. Delete the `credentials` section, since the token comes from `.env`, and the `notifications` section unless you are testing notifications. The other options are described in [Configuration](docs/configuration.md).
-3. Run `task run:local`. Exports go to `bkps/` by default.
+3. Run `task dev`, or `task dev:docker` to build and run the Docker image. Exports go to `bkps/` by default.
 
 Git and Docker builds ignore both files.
 
