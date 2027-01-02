@@ -31,7 +31,7 @@ services:
       retries: 120
 
   db:
-    image: mariadb:12.3
+    image: mariadb:12.3.4
     environment:
       MARIADB_DATABASE: bookstack
       MARIADB_USER: bookstack

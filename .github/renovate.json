@@ -72,10 +72,10 @@
       "updateNotScheduled": false
     },
     {
-      "description": "Most MariaDB major versions are only supported for a few months, so move to the next long-term one by hand",
+      "description": "Most MariaDB major versions are only supported for a few months, so new ones wait on the Dependency Dashboard until the next long-term one is out",
       "matchDepNames": ["mariadb"],
       "matchUpdateTypes": ["major"],
-      "enabled": false
+      "dependencyDashboardApproval": true
     },
     {
       "description": "Offer Python patch releases on their own. By default Renovate only offers the newest minor, which hides security fixes for the minor in use",
