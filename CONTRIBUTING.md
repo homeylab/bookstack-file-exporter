@@ -59,7 +59,7 @@ Tests and lint need no BookStack instance or local settings.
 
 ## Running Against BookStack
 
-### A throwaway BookStack
+### Local BookStack
 
 This needs Docker, but no settings:
 
