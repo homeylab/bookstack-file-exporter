@@ -63,11 +63,11 @@ tasks:
     cmd: uv run pytest --cov-report=html
 
   test:integration:
-    desc: Test against the local BookStack (starts it if needed, and leaves it running)
+    desc: Test against the local BookStack and MinIO (starts them if needed, and leaves them running)
     cmds:
       - task: dev:up
       # Set in the command, not under env:, because a value from the shell would win there
-      - TEST_BOOKSTACK_URL=http://localhost:16875 uv run --no-env-file pytest --no-cov tests/integration
+      - TEST_BOOKSTACK_URL=http://localhost:16875 TEST_S3_ENDPOINT=localhost:19000 uv run --no-env-file pytest --no-cov tests/integration
 
   ci:
     desc: Check uv.lock, lint and run task test. CI also runs task test:integration and tests other Python versions
