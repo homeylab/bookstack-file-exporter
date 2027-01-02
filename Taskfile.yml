@@ -82,7 +82,7 @@ tasks:
     cmds:
       - '{{.COMPOSE}} up -d --wait minio'
       - '{{.COMPOSE}} exec -T minio mcli mb --ignore-existing local/lt-bookstack'
-      - echo "MinIO is ready at localhost:9000 (minioadmin/minioadmin), with bucket lt-bookstack"
+      - echo "MinIO is ready at localhost:19000 (minioadmin/minioadmin), with bucket lt-bookstack"
 
   minio:down:
     desc: Remove the local MinIO and its data
