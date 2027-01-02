@@ -1,0 +1,22 @@
+# A throwaway MinIO for testing uploads and retention. See CONTRIBUTING.md.
+# Use `task minio:up` and `task minio:down`, which also create and remove the bucket.
+name: bookstack-file-exporter-dev
+
+services:
+  minio:
+    # A maintained MinIO fork: the official minio/minio images can no longer be pulled.
+    image: pgsty/silo:RELEASE.2026-12-26T00-00-00Z
+    command: server /data
+    environment:
+      # Not secrets: they only protect this local container.
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+      # The "local" server for mcli, the client in this image
+      MC_HOST_local: http://minioadmin:minioadmin@127.0.0.1:9000
+    ports:
+      - "127.0.0.1:9000:9000"
+    healthcheck:
+      test: ["CMD", "silo", "healthcheck", "ready"]
+      interval: 1s
+      timeout: 5s
+      retries: 60
