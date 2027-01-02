@@ -34,6 +34,8 @@ class Node():
                  parent: Union['Node', None] = None, path_prefix: str = ""):
         self.meta = meta
         self._parent = parent
+        # Only books use this: a book can be on several shelves
+        self._other_parents: list[Node] = []
         self._path_prefix = path_prefix
         self.name = self.get_name(self.meta['slug'], self.meta['name'])
         self.id_: int = self.meta['id']
@@ -68,6 +70,22 @@ class Node():
         if not self._file_path:
             return f"{self._path_prefix}{self.name}"
         return f"{self._path_prefix}{self._file_path}"
+
+    def add_parent(self, parent: 'Node'):
+        """add another shelf that holds this book"""
+        self._other_parents.append(parent)
+
+    @property
+    def file_paths(self) -> list[str]:
+        """get every path to save this node under, starting with file_path
+
+        There is one for each shelf that holds the book this node is or belongs to.
+        """
+        if not self._parent:
+            return [self.file_path]
+        return [f"{self._path_prefix}{parent_path}/{self.name}"
+                for parent in (self._parent, *self._other_parents)
+                for parent_path in parent.file_paths]
 
     @property
     def children(self):

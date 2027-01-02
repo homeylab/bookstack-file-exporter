@@ -124,6 +124,13 @@ bookstack_export_2023-11-28_06-24-25/programming/react/nextjs.pdf
 
 Books without a shelf will be put in a shelve folder named `unassigned`.
 
+A book on several shelves is saved in full under each of them, including its images and attachments, so every shelf's folder is complete. It is only downloaded once, but the archive grows by the book's size for each extra shelf. For example, if `react` is also on a `frontend` shelf:
+
+```
+bookstack_export_2023-11-28_06-24-25/programming/react/basics.md
+bookstack_export_2023-11-28_06-24-25/frontend/react/basics.md
+```
+
 ### Empty/New Pages
 Unsaved **draft** pages are ignored: a page created but never saved has no content and no slug, so the exporter skips it. BookStack returns these as `"name": "New Page"` with an empty `"slug": ""`, and the exporter recognizes them by that default *New Page* name — so a non-English instance whose default title differs is not matched.
 

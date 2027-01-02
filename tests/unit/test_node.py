@@ -269,3 +269,26 @@ def test_children_property_returns_list():
     node = Node(meta)
     assert node.children is node._children
     assert node.children == books
+
+
+# ---------------------------------------------------------------------------
+# file_paths
+# ---------------------------------------------------------------------------
+
+def test_file_paths_has_one_path_per_shelf_down_to_the_page():
+    shelves = [Node({"id": i, "name": n, "slug": n}) for i, n in ((1, "alpha"), (2, "beta"))]
+    book = Node({"id": 10, "name": "book", "slug": "book"}, shelves[0])
+    book.add_parent(shelves[1])
+    chapter = Node({"id": 20, "name": "chapter", "slug": "chapter"}, book)
+    page = Node({"id": 30, "name": "page", "slug": "page"}, chapter)
+
+    assert book.file_paths == ["alpha/book", "beta/book"]
+    assert page.file_paths == ["alpha/book/chapter/page", "beta/book/chapter/page"]
+    assert page.file_path == "alpha/book/chapter/page"
+
+
+def test_file_paths_keeps_the_prefix_of_a_book_on_no_shelf():
+    book = Node({"id": 10, "name": "book", "slug": "book"}, path_prefix="unassigned/")
+    page = Node({"id": 30, "name": "page", "slug": "page"}, book)
+
+    assert page.file_paths == ["unassigned/book/page"]
