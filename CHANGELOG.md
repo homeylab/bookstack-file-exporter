@@ -1,5 +1,25 @@
 # Changelog
 
+## [4.0.0](https://github.com/homeylab/bookstack-file-exporter/compare/v3.0.2...v4.0.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* image and attachment file names in the archive now start with their BookStack ID, such as `60-report.pdf` instead of `report.pdf`. Update any script that relies on the old paths.
+
+### Features
+
+* save books under every shelf they are on ([#212](https://github.com/homeylab/bookstack-file-exporter/issues/212)) ([d5cc02c](https://github.com/homeylab/bookstack-file-exporter/commit/d5cc02cc14acd9e45f672746977896b471f52929))
+
+
+### Bug Fixes
+
+* ignore letter case when checking additional_headers ([#200](https://github.com/homeylab/bookstack-file-exporter/issues/200)) ([3381de8](https://github.com/homeylab/bookstack-file-exporter/commit/3381de85fa0bf050741f6cddcbc62ac14b55a087))
+* keep every image and attachment when names clash ([#208](https://github.com/homeylab/bookstack-file-exporter/issues/208)) ([a38d6fd](https://github.com/homeylab/bookstack-file-exporter/commit/a38d6fdeeaf8032667f8d25601ff0ea146ac911b))
+* keep the page when an image or attachment can't be reached ([#201](https://github.com/homeylab/bookstack-file-exporter/issues/201)) ([9127484](https://github.com/homeylab/bookstack-file-exporter/commit/91274845300c9f0cc485216783605404c04bd1d1))
+* rewrite links to embedded attachments ([#210](https://github.com/homeylab/bookstack-file-exporter/issues/210)) ([db62e92](https://github.com/homeylab/bookstack-file-exporter/commit/db62e92f8b17a14e50fbf7d9bc0866457c204103))
+* stop extra requests when rewriting links ([#207](https://github.com/homeylab/bookstack-file-exporter/issues/207)) ([b8824ef](https://github.com/homeylab/bookstack-file-exporter/commit/b8824ef302784b4e05cac9539766db8982968a46))
+
 ## [3.0.2](https://github.com/homeylab/bookstack-file-exporter/compare/v3.0.1...v3.0.2) (2026-12-27)
 
 
