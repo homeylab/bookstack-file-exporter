@@ -6,7 +6,7 @@ dotenv: ['.env']
 
 vars:
   BASE_IMAGE: '{{.BASE_IMAGE | default "python"}}'
-  BASE_IMAGE_TAG: '{{.BASE_IMAGE_TAG | default "3.14.11-slim-trixie"}}'
+  BASE_IMAGE_TAG: '{{.BASE_IMAGE_TAG | default "3.15.3-slim-trixie"}}'
   TEST_IMAGE_NAME: '{{.TEST_IMAGE_NAME | default "bookstack-file-exporter"}}'
   TEST_IMAGE_TAG: '{{.TEST_IMAGE_TAG | default "test"}}'
   DOCKER_WORK_DIR: '{{.DOCKER_WORK_DIR | default "/export"}}'
