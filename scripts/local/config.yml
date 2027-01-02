@@ -1,0 +1,23 @@
+# Settings for `task dev`: the throwaway servers in compose.yaml. Not for your own BookStack.
+# The token and keys are not secrets: they only work on those local containers.
+host: http://localhost:16875
+credentials:
+  token_id: local-dev-only
+  token_secret: local-dev-only
+formats:
+  - markdown
+  - html
+output_path: bkps/dev/
+assets:
+  export_images: true
+  export_attachments: true
+  modify_links: true
+  export_meta: true
+object_storage:
+  - name: local-minio
+    endpoint: localhost:19000
+    secure: false
+    bucket: lt-bookstack
+    access_key: minioadmin
+    secret_key: minioadmin
+    keep_last: 5

@@ -51,8 +51,8 @@ tasks:
     cmd: uv build
 
   lint:
-    desc: Run pylint over package + tests
-    cmd: uv run pylint bookstack_file_exporter tests
+    desc: Run pylint over package, tests and scripts
+    cmd: uv run pylint --recursive=y bookstack_file_exporter tests scripts
 
   test:
     desc: Run pytest
@@ -77,13 +77,34 @@ tasks:
       - task: lint
       - task: test
 
+  dev:up:
+    desc: Start a throwaway local BookStack with sample content, and a MinIO, and wait until they are ready
+    cmds:
+      - task: minio:up
+      - '{{.COMPOSE}} up -d --wait'
+      # BookStack can't be given an API token at startup, so add one with its own code. tinker needs a
+      # home folder it can write to. It succeeds even if the script fails, but then the next step fails.
+      - '{{.COMPOSE}} exec -T -u abc -e HOME=/tmp -e XDG_CONFIG_HOME=/tmp bookstack php /app/www/artisan tinker --execute "$(cat scripts/local/bookstack_token.php)"'
+      - uv run python scripts/local/bookstack_seed.py
+      - echo "BookStack is ready at http://localhost:16875 (admin@admin.com/password). Run 'task dev' to export it"
+
   dev:
-    desc: Run the exporter from source with config.yml and .env (live BookStack)
+    desc: Run the exporter from source against the local BookStack and MinIO (start them with dev:up)
+    interactive: true
+    # Values from the shell or .env would win over the config, so remove them
+    cmd: env -u BOOKSTACK_TOKEN_ID -u BOOKSTACK_TOKEN_SECRET -u APPRISE_URLS uv run bookstack-file-exporter -c scripts/local/config.yml
+
+  dev:down:
+    desc: Remove the local BookStack and MinIO, and their data
+    cmd: '{{.COMPOSE}} down --volumes --remove-orphans'
+
+  run:
+    desc: Run the exporter from source with your own config.yml and .env (live BookStack)
     interactive: true
     cmd: uv run bookstack-file-exporter -c {{.TASKFILE_DIR}}/config.yml
 
-  dev:docker:
-    desc: Build the image and run it with config.yml and .env (live BookStack)
+  run:docker:
+    desc: Build the image and run it with your own config.yml and .env (live BookStack)
     deps: [docker:build]
     interactive: true
     cmd: |
@@ -100,14 +121,14 @@ tasks:
         {{.TEST_IMAGE_NAME}}:{{.TEST_IMAGE_TAG}}
 
   minio:up:
-    desc: Start a throwaway local MinIO with an lt-bookstack bucket, for testing uploads and retention
+    desc: Start only the throwaway local MinIO, with an lt-bookstack bucket
     cmds:
       - '{{.COMPOSE}} up -d --wait minio'
       - '{{.COMPOSE}} exec -T minio mcli mb --ignore-existing local/lt-bookstack'
       - echo "MinIO is ready at localhost:19000 (minioadmin/minioadmin), with bucket lt-bookstack"
 
   minio:down:
-    desc: Remove the local MinIO and its data
+    desc: Remove only the local MinIO and its data
     cmd: '{{.COMPOSE}} down --volumes minio'
 
   docker:build:

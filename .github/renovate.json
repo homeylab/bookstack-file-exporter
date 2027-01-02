@@ -64,6 +64,14 @@
       "updateNotScheduled": false
     },
     {
+      "description": "The local development BookStack and its database. Update them together once a month, in their own PR",
+      "matchDepNames": ["linuxserver/bookstack", "mariadb"],
+      "groupName": "local BookStack",
+      "groupSlug": "local-bookstack",
+      "schedule": ["* * 1 * *"],
+      "updateNotScheduled": false
+    },
+    {
       "description": "Offer Python patch releases on their own. By default Renovate only offers the newest minor, which hides security fixes for the minor in use",
       "matchDepNames": ["python"],
       "groupName": "python",

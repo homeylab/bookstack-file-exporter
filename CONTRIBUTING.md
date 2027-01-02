@@ -59,15 +59,31 @@ Tests and lint need no BookStack instance or local settings.
 
 ## Running Against BookStack
 
-To try a change against a real BookStack instance:
+### A throwaway BookStack
+
+This needs Docker, but no settings:
+
+```bash
+task dev:up      # start BookStack with sample content, and MinIO
+task dev         # export it, and upload the archive to MinIO
+task dev:down    # remove both and their data
+```
+
+Exports go to `bkps/dev/`. The settings are in [`scripts/local/config.yml`](scripts/local/config.yml), and `task dev` ignores your own `config.yml` and `.env`.
+
+To look at the content or change it, open <http://localhost:16875> and log in as `admin@admin.com` with the password `password`. Only your computer can reach the servers, and worktrees share them.
+
+If you only need MinIO, `task minio:up` starts it and prints its address, login and bucket. `task minio:down` removes it.
+
+### Your own BookStack
+
+A run uses your real content. If `config.yml` has an `object_storage` section, it also uploads there and can delete old archives.
 
 1. Copy `.env.example` to `.env` and set your BookStack API token.
 2. Copy `examples/config.yml` to `config.yml` in the repo root and set `host`. Delete the `credentials` section, since the token comes from `.env`, and the `notifications` section unless you are testing notifications. The other options are described in [Configuration](docs/configuration.md).
-3. Run `task dev`, or `task dev:docker` to build and run the Docker image. Exports go to `bkps/` by default.
+3. Run `task run`, or `task run:docker` to build and run the Docker image. Exports go to `bkps/` by default.
 
-Git and Docker builds ignore both files.
-
-To test uploads, `task minio:up` starts a throwaway MinIO with Docker Compose and prints its address, login and bucket. Only your computer can reach it, so use `task dev` for this. `task dev:docker` can't connect to it. `task minio:down` removes it and everything in it. Worktrees share one MinIO.
+Git and Docker builds ignore both files. `task run:docker` can't connect to the throwaway servers.
 
 Git worktrees don't include ignored files. Keep both files in your main checkout and run `task worktree:setup` in each worktree to copy them there.
 

@@ -1,14 +1,55 @@
-# A throwaway MinIO for testing uploads and retention. See CONTRIBUTING.md.
-# Use `task minio:up` and `task minio:down`, which also create and remove the bucket.
+# A throwaway BookStack and MinIO for local development. See CONTRIBUTING.md.
+# Use `task dev:up` and `task dev:down`, which also add and remove the sample content and the bucket.
+# The passwords and keys here are not secrets: they only protect these local containers.
 name: bookstack-file-exporter-dev
 
 services:
+  bookstack:
+    # BookStack has no official image. From Docker Hub, not lscr.io: Renovate waits for a release's age,
+    # and needs release dates for that.
+    image: linuxserver/bookstack:26.12.1
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Must match `host` in scripts/local/config.yml: BookStack puts it in image and attachment links
+      APP_URL: http://localhost:16875
+      APP_KEY: base64:bG9jYWwtZGV2LW9ubHktbG9jYWwtZGV2LW9ubHktISE=
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_DATABASE: bookstack
+      DB_USERNAME: bookstack
+      DB_PASSWORD: local-dev-only
+      # The default, 180, is too low for repeated runs
+      API_REQUESTS_PER_MIN: "10000"
+    ports:
+      - "127.0.0.1:16875:80"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost/status"]
+      interval: 1s
+      timeout: 5s
+      retries: 120
+
+  db:
+    image: mariadb:12.3
+    environment:
+      MARIADB_DATABASE: bookstack
+      MARIADB_USER: bookstack
+      MARIADB_PASSWORD: local-dev-only
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    # In memory, which starts faster
+    tmpfs: /var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 1s
+      timeout: 5s
+      retries: 60
+
   minio:
     # A maintained MinIO fork: the official minio/minio images can no longer be pulled.
     image: pgsty/silo:RELEASE.2026-12-26T00-00-00Z
     command: server /data
     environment:
-      # Not secrets: they only protect this local container.
       MINIO_ROOT_USER: minioadmin
       MINIO_ROOT_PASSWORD: minioadmin
       # The "local" server for mcli, the client in this image

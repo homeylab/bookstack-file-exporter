@@ -10,9 +10,10 @@ Tasks are in `Taskfile.yml` ([go-task](https://taskfile.dev)); run `task --list`
 - **Tools:** `mise.toml` pins `task` and the `uv` that CI also uses. Setup is in `CONTRIBUTING.md`.
 - **Single test:** `uv run pytest tests/unit/test_filter.py -k test_name`
 - **Python:** use `uv run python`. The system Python doesn't have the dependencies. Local checks run on one Python version, but the code must work on every version CI tests (3.11.5 and up).
-- **Live run:** `task dev`, or `task dev:docker` for the Docker image. Both need `.env` and `config.yml`, described in `CONTRIBUTING.md`. **Check `config.yml` for `object_storage` first: a run uploads to that bucket and can delete old archives there.** To test uploads, use `task dev` with the throwaway MinIO from `task minio:up`, which `task dev:docker` can't reach.
+- **Live run:** `task dev:up`, then `task dev`. This exports sample content from a throwaway BookStack and uploads it to a throwaway MinIO, both on this computer. `task dev:down` removes them for every worktree.
+- **Your own BookStack:** `task run`, or `task run:docker` for the Docker image. Both need `.env` and `config.yml`, described in `CONTRIBUTING.md`. **Check `config.yml` for `object_storage` first: a run uploads to that bucket and can delete old archives there.**
 
-In a git worktree, run `task worktree:setup` to copy `.env` and `config.yml` from the main checkout. If there are none to copy, skip live runs and say so. Never print the values in `.env`.
+In a git worktree, run `task worktree:setup` to copy `.env` and `config.yml` from the main checkout. Only `task run` and `task run:docker` need them. If there are none to copy, use `task dev` instead. Never print the values in `.env`.
 
 ## Comments
 
