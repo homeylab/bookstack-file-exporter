@@ -71,8 +71,9 @@ tasks:
     cmd: uv run pytest -m integration
 
   ci:
-    desc: Run the checks a pull request must pass (lint and test)
+    desc: Check uv.lock, lint and run all tests. CI also tests other Python versions
     cmds:
+      - uv lock --check
       - task: lint
       - task: test
 

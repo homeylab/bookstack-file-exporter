@@ -49,7 +49,7 @@ Lint the package and tests:
 task lint
 ```
 
-Before opening a pull request, run the lint and all tests together:
+Before opening a pull request, run all the checks together:
 
 ```bash
 task ci
@@ -67,7 +67,7 @@ To try a change against a real BookStack instance:
 
 Git and Docker builds ignore both files.
 
-To test uploads, `task minio:up` starts a throwaway MinIO with Docker Compose and prints its address, login and bucket. Only your computer can reach it. `task minio:down` removes it and everything in it. Worktrees share one MinIO.
+To test uploads, `task minio:up` starts a throwaway MinIO with Docker Compose and prints its address, login and bucket. Only your computer can reach it, so use `task dev` for this. `task dev:docker` can't connect to it. `task minio:down` removes it and everything in it. Worktrees share one MinIO.
 
 Git worktrees don't include ignored files. Keep both files in your main checkout and run `task worktree:setup` in each worktree to copy them there.
 
