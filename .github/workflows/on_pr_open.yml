@@ -7,6 +7,11 @@ on:
       - opened
       - reopened
       - synchronize
+    # Skip the tests when a PR only changes docs
+    paths-ignore:
+      - "**.md"
+      - "examples/**"
+      - LICENSE
 
 jobs:
   test:

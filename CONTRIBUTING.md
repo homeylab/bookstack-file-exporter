@@ -37,7 +37,7 @@ These use simulated servers. To test exports from a real BookStack, which needs 
 task test:integration
 ```
 
-It starts the [local BookStack](#local-bookstack) if needed and leaves it running. CI runs it on every pull request. If you changed the sample content, run `task dev:down` first.
+It starts the [local BookStack](#local-bookstack) if needed and leaves it running. CI runs it on every pull request that changes more than docs. If you changed the sample content, run `task dev:down` first.
 
 Lint the package and tests:
 
