@@ -1,0 +1,10 @@
+# Development tool versions, used locally and in CI: https://mise.jdx.dev
+# After editing one by hand, run `mise lock` and commit mise.lock too.
+# Python is left out on purpose: uv installs the version in .python-version, and CI tests several.
+
+# Only a warning, so that Renovate can still update mise.lock if its mise is older.
+min_version = { soft = "2026.12.19" }
+
+[tools]
+task = "3.55.0"
+uv = "0.14.0"

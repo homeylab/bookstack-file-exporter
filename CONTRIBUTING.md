@@ -1,8 +1,23 @@
 # Contributing
 
+## Development Tools
+
+This project uses [uv](https://docs.astral.sh/uv/) and [Taskfile](https://taskfile.dev) for development. [`mise.toml`](mise.toml) pins their versions, and CI uses the same uv. The easiest way to get both is [mise](https://mise.jdx.dev/getting-started.html):
+
+```bash
+mise trust                       # allow this repo's mise.toml
+mise install --locked task uv    # install both and check them against mise.lock
+```
+
+[Activate mise](https://mise.jdx.dev/getting-started.html#activate-mise) in your shell to put them on your `PATH`, or put `mise exec --` before a command, such as `mise exec -- task test`.
+
+mise is optional. You can install [uv](https://docs.astral.sh/uv/getting-started/installation/) and [task](https://taskfile.dev/docs/installation) yourself. uv must be at least the `required-version` in `pyproject.toml`.
+
+To change a tool's version, edit `mise.toml`, run `mise lock` and commit both files. For uv, also change the image tag in the `Dockerfile`. Renovate does all of this for new releases.
+
 ## Running Tests
 
-This project uses [uv](https://docs.astral.sh/uv/) and [Taskfile](https://taskfile.dev) for development — the `task` targets below wrap the underlying `uv run` commands (`task --list` shows them all). Sync dev dependencies, then run the suite:
+The `task` targets below wrap the underlying `uv run` commands (`task --list` shows them all). Sync dev dependencies, then run the suite:
 
 ```bash
 task sync
