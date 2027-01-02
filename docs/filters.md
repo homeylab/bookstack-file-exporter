@@ -68,7 +68,7 @@ Both conditions are evaluated against the bare display name of the node (not a p
 
 ## Cascade
 
-Excluding a shelf, book, or chapter prunes its entire subtree — children are never fetched or exported. For example, `shelves.exclude: ["Archive"]` suppresses the Archive shelf and all books, chapters, and pages beneath it with no additional configuration.
+Excluding a shelf, book, or chapter prunes its entire subtree — children are never fetched or exported. For example, `shelves.exclude: ["Archive"]` suppresses the Archive shelf and all books, chapters, and pages beneath it with no additional configuration. A book that is also on a shelf you keep is still exported, but only under that shelf.
 
 ## Interaction with export_level
 

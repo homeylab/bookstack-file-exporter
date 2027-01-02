@@ -15,7 +15,7 @@ import responses
 
 from bookstack_file_exporter import run
 from bookstack_file_exporter.config_helper.config_helper import ConfigNode
-from bookstack_file_exporter.notify.models import ExportStatus
+from bookstack_file_exporter.notify.models import ExportStatus, NotifyResult
 
 _HOST = "https://wiki.test.example"
 _IMAGE_URL = f"{_HOST}/uploads/images/gallery/2027-01/pic.png"
@@ -106,8 +106,7 @@ def bookstack():
         yield
 
 
-def _export(tmp_path, level, extra_config="") -> dict[str, bytes]:
-    """Run an export and return {path inside the archive's root folder: content}."""
+def _run(tmp_path, level, extra_config="") -> NotifyResult:
     config_file = tmp_path / "config.yml"
     config_file.write_text(
         f"host: {_HOST}\n"
@@ -117,7 +116,12 @@ def _export(tmp_path, level, extra_config="") -> dict[str, bytes]:
         f"output_path: {tmp_path / 'out'}\n"
         "assets: {export_images: true, export_attachments: true,"
         " modify_links: true, export_meta: true}\n" + extra_config, encoding="utf-8")
-    result = run.exporter(ConfigNode(Namespace(config_file=str(config_file), output_dir="")))
+    return run.exporter(ConfigNode(Namespace(config_file=str(config_file), output_dir="")))
+
+
+def _export(tmp_path, level, extra_config="") -> dict[str, bytes]:
+    """Run an export and return {path inside the archive's root folder: content}."""
+    result = _run(tmp_path, level, extra_config)
     assert result.status is ExportStatus.SUCCESS
     with tarfile.open(result.local) as tar:
         members = tar.getmembers()
@@ -180,3 +184,18 @@ def test_shelf_dropped_by_a_filter_gets_no_copy(tmp_path):
 
     assert {path.split("/")[0] for path in files} == {"alpha", "unassigned"}
     assert set(_under(files, "alpha/shared/")) == _SHARED_BOOK_FILES["pages"]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("level,node_id", [("pages", 21), ("chapters", 30), ("books", 10)])
+@pytest.mark.usefixtures("bookstack")
+def test_failures_in_a_shared_book_are_counted_once(tmp_path, level, node_id):
+    responses.replace(responses.GET, _IMAGE_URL, status=404)
+    responses.replace(
+        responses.GET, f"{_HOST}/api/{level}/{node_id}/export/html", status=404)
+
+    result = _run(tmp_path, level)
+
+    assert result.status is ExportStatus.PARTIAL
+    assert len(result.failed_nodes) == 1
+    assert len(result.failed_assets) == 1
