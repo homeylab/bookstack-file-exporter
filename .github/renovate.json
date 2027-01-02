@@ -64,11 +64,11 @@
       "updateNotScheduled": false
     },
     {
-      "description": "The local development BookStack and its database. Update them together once a month, in their own PR",
+      "description": "The local development BookStack and its database. Update them together once a week, in their own PR, to find out soon if a BookStack release breaks the exporter",
       "matchDepNames": ["linuxserver/bookstack", "mariadb"],
       "groupName": "local BookStack",
       "groupSlug": "local-bookstack",
-      "schedule": ["* * 1 * *"],
+      "schedule": ["* * * * 1"],
       "updateNotScheduled": false
     },
     {

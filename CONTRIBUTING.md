@@ -71,7 +71,7 @@ task dev:down    # remove both and their data
 
 Exports go to `bkps/dev/`. The settings are in [`scripts/local/config.yml`](scripts/local/config.yml), and `task dev` ignores your own `config.yml` and `.env`.
 
-To look at the content or change it, open <http://localhost:16875> and log in as `admin@admin.com` with the password `password`. Only your computer can reach the servers, and worktrees share them.
+To look at the content or change it, open <http://localhost:16875> and log in as `admin@admin.com` with the password `password`. Only your computer can reach the servers. If you use several Git worktrees, they all share these servers, so `task dev:down` in one removes them for the others too.
 
 If you only need MinIO, `task minio:up` starts it and prints its address, login and bucket. `task minio:down` removes it.
 
