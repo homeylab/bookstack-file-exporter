@@ -14,6 +14,9 @@ vars:
   DOCKER_WORK_DIR: '{{.DOCKER_WORK_DIR | default "/export"}}'
   DOCKER_CONFIG_DIR: '{{.DOCKER_CONFIG_DIR | default "/export/config"}}'
   DOCKER_EXPORT_DIR: '{{.DOCKER_EXPORT_DIR | default "/export/dump"}}'
+  # Name the project and file: COMPOSE_PROJECT_NAME or COMPOSE_FILE in the shell or .env could
+  # otherwise point these commands at another stack
+  COMPOSE: docker compose -p bookstack-file-exporter-dev -f compose.yaml
 
 tasks:
   worktree:setup:
@@ -75,18 +78,15 @@ tasks:
     cmd: uv run bookstack-file-exporter -c {{.TASKFILE_DIR}}/config.yml
 
   minio:up:
-    desc: Start a throwaway local minio with an lt-bookstack bucket, for testing uploads and retention
-    cmd: |
-      docker run -d --rm --name lt-minio -p 9000:9000 \
-        -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
-        minio/minio server /data
-      docker run --rm --network host --entrypoint sh minio/mc -c \
-        'until mc alias set lt http://localhost:9000 minioadmin minioadmin 2>/dev/null; do sleep 0.5; done; mc mb --ignore-existing lt/lt-bookstack'
-      echo "lt-minio up: localhost:9000 (minioadmin/minioadmin), bucket lt-bookstack ready"
+    desc: Start a throwaway local MinIO with an lt-bookstack bucket, for testing uploads and retention
+    cmds:
+      - '{{.COMPOSE}} up -d --wait minio'
+      - '{{.COMPOSE}} exec -T minio mcli mb --ignore-existing local/lt-bookstack'
+      - echo "MinIO is ready at localhost:19000 (minioadmin/minioadmin), with bucket lt-bookstack"
 
   minio:down:
-    desc: Stop the throwaway local minio started by task minio:up
-    cmd: docker stop lt-minio || true
+    desc: Remove the local MinIO and its data
+    cmd: '{{.COMPOSE}} down --volumes --remove-orphans'
 
   publish:
     desc: Publish to PyPI (uv publish)

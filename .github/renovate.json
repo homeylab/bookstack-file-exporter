@@ -55,6 +55,15 @@
       "updateNotScheduled": false
     },
     {
+      "description": "The local development MinIO. Its tags are dates, which Renovate can't compare by default. Update it once a month, in its own PR",
+      "matchDepNames": ["pgsty/silo"],
+      "versioning": "regex:^RELEASE\\.(?<major>\\d{4})-(?<minor>\\d{2})-(?<patch>\\d{2})T(?<build>\\d{2})-(?<revision>\\d{2})-\\d{2}Z$",
+      "groupName": "minio",
+      "groupSlug": "minio",
+      "schedule": ["* * 1 * *"],
+      "updateNotScheduled": false
+    },
+    {
       "description": "Offer Python patch releases on their own. By default Renovate only offers the newest minor, which hides security fixes for the minor in use",
       "matchDepNames": ["python"],
       "groupName": "python",
