@@ -49,6 +49,12 @@ Lint the package and tests:
 task lint
 ```
 
+Before opening a pull request, run all the checks together:
+
+```bash
+task ci
+```
+
 Tests and lint need no BookStack instance or local settings.
 
 ## Running Against BookStack
@@ -57,11 +63,11 @@ To try a change against a real BookStack instance:
 
 1. Copy `.env.example` to `.env` and set your BookStack API token.
 2. Copy `examples/config.yml` to `config.yml` in the repo root and set `host`. Delete the `credentials` section, since the token comes from `.env`, and the `notifications` section unless you are testing notifications. The other options are described in [Configuration](docs/configuration.md).
-3. Run `task run:local`. Exports go to `bkps/` by default.
+3. Run `task dev`, or `task dev:docker` to build and run the Docker image. Exports go to `bkps/` by default.
 
 Git and Docker builds ignore both files.
 
-To test uploads, `task minio:up` starts a throwaway MinIO with Docker Compose and prints its address, login and bucket. Only your computer can reach it. `task minio:down` removes it and everything in it. Worktrees share one MinIO.
+To test uploads, `task minio:up` starts a throwaway MinIO with Docker Compose and prints its address, login and bucket. Only your computer can reach it, so use `task dev` for this. `task dev:docker` can't connect to it. `task minio:down` removes it and everything in it. Worktrees share one MinIO.
 
 Git worktrees don't include ignored files. Keep both files in your main checkout and run `task worktree:setup` in each worktree to copy them there.
 

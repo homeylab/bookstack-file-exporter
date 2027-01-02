@@ -6,11 +6,11 @@ A Python CLI that exports [BookStack](https://github.com/BookStackApp/BookStack)
 
 Tasks are in `Taskfile.yml` ([go-task](https://taskfile.dev)); run `task --list` for all of them.
 
-- **Full check:** `task lint` and `task test`. Run both before pushing. `task lint` fails on any message. Fix the code rather than disabling a check; if a disable is really needed, keep it narrow and say why.
+- **Full check:** `task ci` checks `uv.lock`, then runs `task lint` and `task test`. Run it before pushing. `task lint` fails on any message. Fix the code rather than disabling a check; if a disable is really needed, keep it narrow and say why.
 - **Tools:** `mise.toml` pins `task` and the `uv` that CI also uses. Setup is in `CONTRIBUTING.md`.
 - **Single test:** `uv run pytest tests/unit/test_filter.py -k test_name`
 - **Python:** use `uv run python`. The system Python doesn't have the dependencies. Local checks run on one Python version, but the code must work on every version CI tests (3.11.5 and up).
-- **Live run:** `task run:local`. It needs `.env` and `config.yml`, described in `CONTRIBUTING.md`. **Check `config.yml` for `object_storage` first: a run uploads to that bucket and can delete old archives there.** To test uploads, use the throwaway MinIO from `task minio:up`.
+- **Live run:** `task dev`, or `task dev:docker` for the Docker image. Both need `.env` and `config.yml`, described in `CONTRIBUTING.md`. **Check `config.yml` for `object_storage` first: a run uploads to that bucket and can delete old archives there.** To test uploads, use `task dev` with the throwaway MinIO from `task minio:up`, which `task dev:docker` can't reach.
 
 In a git worktree, run `task worktree:setup` to copy `.env` and `config.yml` from the main checkout. If there are none to copy, skip live runs and say so. Never print the values in `.env`.
 
