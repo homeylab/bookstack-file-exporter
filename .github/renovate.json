@@ -64,6 +64,20 @@
       "updateNotScheduled": false
     },
     {
+      "description": "The local development BookStack and its database. Update them together once a week, in their own PR, to find out soon if a BookStack release breaks the exporter",
+      "matchDepNames": ["linuxserver/bookstack", "mariadb"],
+      "groupName": "local BookStack",
+      "groupSlug": "local-bookstack",
+      "schedule": ["* * * * 1"],
+      "updateNotScheduled": false
+    },
+    {
+      "description": "Most MariaDB major versions are only supported for a few months, so new ones wait on the Dependency Dashboard until the next long-term one is out",
+      "matchDepNames": ["mariadb"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
       "description": "Offer Python patch releases on their own. By default Renovate only offers the newest minor, which hides security fixes for the minor in use",
       "matchDepNames": ["python"],
       "groupName": "python",
