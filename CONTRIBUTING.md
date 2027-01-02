@@ -31,13 +31,13 @@ task test:cov
 open htmlcov/index.html
 ```
 
-These use simulated servers. To test exports from a real BookStack, which needs Docker:
+These use simulated servers. To test exports from a real BookStack, and deleting old archives from a real S3 server, which needs Docker:
 
 ```bash
 task test:integration
 ```
 
-It starts the [local BookStack](#local-bookstack) if needed and leaves it running. CI runs it on every pull request that changes more than docs. If you changed the sample content, run `task dev:down` first.
+It starts the [local BookStack and MinIO](#local-bookstack) if needed and leaves them running. CI runs it on every pull request that changes more than docs. If you changed the sample content, run `task dev:down` first.
 
 Lint the package and tests:
 
@@ -51,7 +51,7 @@ Before opening a pull request, run all the checks together:
 task ci
 ```
 
-`task ci` needs no BookStack or local settings.
+`task ci` needs no servers or local settings.
 
 ## Running Against BookStack
 
