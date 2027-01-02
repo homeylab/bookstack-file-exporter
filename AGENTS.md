@@ -7,7 +7,8 @@ A Python CLI that exports [BookStack](https://github.com/BookStackApp/BookStack)
 Tasks are in `Taskfile.yml` ([go-task](https://taskfile.dev)); run `task --list` for all of them.
 
 - **Full check:** `task ci` checks `uv.lock`, then runs `task lint` and `task test`. Run it before pushing. `task lint` fails on any message. Fix the code rather than disabling a check; if a disable is really needed, keep it narrow and say why.
-- **Tools:** `mise.toml` pins `task` and the `uv` that CI also uses. Setup is in `CONTRIBUTING.md`.
+- **Tools:** `mise.toml` pins `task` and `uv`, here and in CI. Setup is in `CONTRIBUTING.md`.
+- **Real BookStack:** `task test:integration` exports from the local BookStack and checks the archive. It needs Docker, and CI runs it on every pull request. Run it when you change how the exporter calls BookStack or writes archives.
 - **Single test:** `uv run pytest tests/unit/test_filter.py -k test_name`
 - **Python:** use `uv run python`. The system Python doesn't have the dependencies. Local checks run on one Python version, but the code must work on every version CI tests (3.11.5 and up).
 - **Live run:** `task dev:up`, then `task dev`. This exports sample content from a throwaway BookStack and uploads it to a throwaway MinIO, both on this computer. `task dev:down` removes them. All worktrees on a computer use the same two servers, so check that no other session is using them first.

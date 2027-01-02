@@ -137,7 +137,6 @@ def _under(files, folder) -> dict[str, bytes]:
             for path, data in files.items() if path.startswith(folder)}
 
 
-@pytest.mark.integration
 @pytest.mark.parametrize("workers", [1, 4])
 @pytest.mark.parametrize("level", ["pages", "chapters", "books"])
 @pytest.mark.usefixtures("bookstack")
@@ -152,7 +151,6 @@ def test_shared_book_is_complete_under_every_shelf(tmp_path, level, workers):
     assert {dirname(path).split("/")[0] for path in files if "loose" in path} == {"unassigned"}
 
 
-@pytest.mark.integration
 @pytest.mark.parametrize("level", ["pages", "chapters", "books"])
 @pytest.mark.usefixtures("bookstack")
 def test_links_open_the_right_file_in_every_copy(tmp_path, level):
@@ -167,7 +165,6 @@ def test_links_open_the_right_file_in_every_copy(tmp_path, level):
         assert files[join(dirname(path), attachment)] == b"attachment bytes"
 
 
-@pytest.mark.integration
 @pytest.mark.parametrize("level", ["pages", "chapters", "books"])
 @pytest.mark.usefixtures("bookstack")
 def test_shared_book_needs_no_extra_requests(tmp_path, level):
@@ -177,7 +174,6 @@ def test_shared_book_needs_no_extra_requests(tmp_path, level):
     assert {url: count for url, count in requests.items() if count > 1} == {}
 
 
-@pytest.mark.integration
 @pytest.mark.usefixtures("bookstack")
 def test_shelf_dropped_by_a_filter_gets_no_copy(tmp_path):
     files = _export(tmp_path, "pages", "filters: {shelves: {exclude: [beta]}}\n")
@@ -186,7 +182,6 @@ def test_shelf_dropped_by_a_filter_gets_no_copy(tmp_path):
     assert set(_under(files, "alpha/shared/")) == _SHARED_BOOK_FILES["pages"]
 
 
-@pytest.mark.integration
 @pytest.mark.parametrize("level,node_id", [("pages", 21), ("chapters", 30), ("books", 10)])
 @pytest.mark.usefixtures("bookstack")
 def test_failures_in_a_shared_book_are_counted_once(tmp_path, level, node_id):

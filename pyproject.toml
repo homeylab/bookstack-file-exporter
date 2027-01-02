@@ -53,7 +53,7 @@ testpaths = ["tests"]
 python_files = "test_*.py"
 addopts = "-ra --strict-markers --cov=bookstack_file_exporter --cov-report=term-missing --cov-report=xml"
 markers = [
-    "integration: tests that exercise multiple units together (slower, may build entire node trees)",
+    "integration: tests against the real servers that `task dev:up` starts",
     "slow: tests that take >1s",
 ]
 

@@ -1,2 +1,2 @@
 # pylint: disable=missing-class-docstring,missing-function-docstring
-"""Integration tests package."""
+"""Tests against the real servers that `task dev:up` starts."""
