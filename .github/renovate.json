@@ -1,6 +1,8 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", ":configMigration"],
+  "description": "Drop :ignoreModulesAndTests (part of config:recommended): it skips every folder named tests, which hides .github/actions/tests",
+  "ignorePresets": [":ignoreModulesAndTests"],
   "prConcurrentLimit": 5,
   "prHourlyLimit": 0,
   "minimumReleaseAge": "3 days",
@@ -31,6 +33,26 @@
       "matchUpdateTypes": ["minor", "patch"],
       "groupName": "minor & patch updates",
       "groupSlug": "minor-patch"
+    },
+    {
+      "description": "Keep development tools out of the group above, and update uv in mise.toml and the Dockerfile together",
+      "matchDepNames": ["task", "uv", "ghcr.io/astral-sh/uv"],
+      "groupName": "development tools",
+      "groupSlug": "dev-tools"
+    },
+    {
+      "description": "ghcr.io gives no release dates, so minimumReleaseAge would hold the Dockerfile's uv back. Look it up on GitHub, where mise.toml's uv comes from, so both wait the same time",
+      "matchDepNames": ["ghcr.io/astral-sh/uv"],
+      "overrideDatasource": "github-releases",
+      "overridePackageName": "astral-sh/uv"
+    },
+    {
+      "description": "mise releases almost daily, so update the version CI installs once a month, in its own PR",
+      "matchDepNames": ["jdx/mise"],
+      "groupName": "mise",
+      "groupSlug": "mise",
+      "schedule": ["* * 1 * *"],
+      "updateNotScheduled": false
     },
     {
       "description": "Offer Python patch releases on their own. By default Renovate only offers the newest minor, which hides security fixes for the minor in use",

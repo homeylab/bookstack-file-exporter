@@ -77,9 +77,11 @@ jobs:
         with:
           ref: ${{ needs.release-please.outputs.tag_name }}
       - name: Install uv
-        uses: astral-sh/setup-uv@v8.2.0
+        uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
         with:
-          enable-cache: true
+          version: v2026.12.21
+          cache: false
+          install_args: uv
       - name: Build Python Package
         shell: bash
         run: uv build

@@ -41,6 +41,10 @@ dev = [
     "moto[s3]>=5.0.0",
 ]
 
+[tool.uv]
+# Older versions can rewrite uv.lock in an older format. CI uses the version in mise.toml.
+required-version = ">=0.13.0"
+
 [tool.setuptools.packages.find]
 include = ["bookstack_file_exporter*"]
 
